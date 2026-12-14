@@ -1,10 +1,11 @@
-; Szablon instalatora. Types/Components/Files/ModDescription generuje build.py do generated.iss.
+﻿; Szablon instalatora. Types/Components/Files/ModDescription generuje build.py do generated.iss.
 #include "generated.iss"
 #define AppId "CurdebronWoTModpack"
+#define DisplayName "WoT modpack by Curdebron"
 
 [Setup]
 AppId={#AppId}
-AppName={#PackName}
+AppName={#DisplayName}
 AppVersion={#GameVerBuild}-v{#PackVer}
 AppPublisher=Curdebron
 DefaultDirName=C:\Games\World_of_Tanks_EU
@@ -16,7 +17,8 @@ UsePreviousAppDir=yes
 UsePreviousSetupType=yes
 UsePreviousTasks=no
 UninstallFilesDir={app}\{#PackName}
-UninstallDisplayName={#PackName} (WoT)
+UninstallDisplayName={#DisplayName}
+UninstallDisplayIcon={app}\{#PackName}\Zmien_mody.exe
 PrivilegesRequired=admin
 OutputDir=..\dist
 OutputBaseFilename={#PackName}_{#GameVerBuild}_v{#PackVer}
@@ -31,7 +33,16 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 pl.SelectDirLabel3=Wskaż główny folder World of Tanks (ten z plikiem WorldOfTanks.exe).
 
 [Tasks]
+Name: "clearcache"; Description: "Wyczyść cache gry (reset po zmianie modów, ustawienia gry zostają)"; Flags: unchecked
 Name: "cleanall"; Description: "Wyczyść WSZYSTKIE mody (także spoza tej paczki) z mods\<wersja> i res_mods\<wersja>"; Flags: unchecked
+
+[Files]
+; kopia instalatora = „Zmień mody” z Menu Start (nie kopiujemy, gdy uruchomiono właśnie tę kopię)
+Source: "{srcexe}"; DestDir: "{app}\{#PackName}"; DestName: "Zmien_mody.exe"; Flags: external ignoreversion uninsneveruninstall; Check: NotRunningCopy
+
+[Icons]
+Name: "{autoprograms}\{#DisplayName}"; Filename: "{app}\{#PackName}\Zmien_mody.exe"; Comment: "Zmień mody lub zaktualizuj paczkę"
+Name: "{autoprograms}\Odinstaluj {#DisplayName}"; Filename: "{uninstallexe}"
 
 [Code]
 var
@@ -139,8 +150,40 @@ begin
     Exec(Uninst, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
+function NotRunningCopy: Boolean;
+begin
+  Result := CompareText(ExpandConstant('{srcexe}'), ExpandConstant('{app}\{#PackName}\Zmien_mody.exe')) <> 0;
+end;
+
+{ Usuwa podfoldery cache z %APPDATA%\Wargaming.net\WorldOfTanks, zostawia pliki (np. preferences.xml). }
+procedure ClearGameCache;
+var Dir: String; F: TFindRec;
+begin
+  Dir := ExpandConstant('{userappdata}\Wargaming.net\WorldOfTanks\');
+  if FindFirst(Dir + '*', F) then
+  try
+    repeat
+      if (F.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and (F.Name <> '.') and (F.Name <> '..') then
+        DelTree(Dir + F.Name, True, True, True);
+    until not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  { pełne odinstalowanie przez użytkownika usuwa też kopię instalatora; ciche (przy aktualizacji) – nie }
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+  begin
+    DeleteFile(ExpandConstant('{app}\{#PackName}\Zmien_mody.exe'));
+    RemoveDir(ExpandConstant('{app}\{#PackName}'));
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if (CurStep = ssInstall) and WizardIsTaskSelected('clearcache') then ClearGameCache;
   if (CurStep = ssInstall) and WizardIsTaskSelected('cleanall') then
   begin
     DelTree(ExpandConstant('{app}\mods\') + GameVer(''), True, True, True);
