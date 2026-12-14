@@ -11,3 +11,29 @@
 .curd-comic .curd-comic-name {
     font-family: "CurdComic", "Comic Sans MS" !important;
 }
+
+/* Panel statystyk sesji (garaż), styl jak partscore.dev: granat, grube ramki, twardy cień. */
+@font-face { font-family: "CurdHead"; src: url("coui://gui/gameface/mods/curdebron/sg700.ttf"); font-weight: 700; }
+@font-face { font-family: "CurdBody"; src: url("coui://gui/gameface/mods/curdebron/on400.ttf"); font-weight: 400; }
+@font-face { font-family: "CurdBody"; src: url("coui://gui/gameface/mods/curdebron/on600.ttf"); font-weight: 600; }
+#curd-sess {
+    position: fixed; right: 34px; top: 96px; width: 330px; z-index: 50; pointer-events: none;
+    background-color: #0F1A2E; border: 3px solid #EEF1F6; box-shadow: 7px 7px 0 #FF6B5B;
+    color: #EEF1F6; font-family: "CurdBody"; font-size: 13px;
+}
+#curd-sess .cs-bar { display: flex; height: 22px; align-items: center; padding: 0 10px; background-color: #EEF1F6; }
+#curd-sess .cs-dot { width: 8px; height: 8px; border-radius: 4px; margin-right: 5px; }
+#curd-sess .cs-in { padding: 14px 18px; }
+#curd-sess .cs-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
+#curd-sess .cs-chip { font-family: "CurdHead"; font-weight: 700; font-size: 12px; padding: 3px 8px; background-color: #FF6B5B; color: #0F1A2E; }
+#curd-sess .cs-cap { font-family: "CurdHead"; font-weight: 700; font-size: 12px; color: #9AA8C2; }
+#curd-sess .cs-big { font-family: "CurdHead"; font-weight: 700; font-size: 40px; letter-spacing: -1px; }
+#curd-sess .cs-num { font-family: "CurdHead"; font-weight: 700; font-size: 19px; margin-top: 2px; }
+#curd-sess .cs-meter { height: 8px; border: 2px solid #EEF1F6; background-color: #1E2C47; margin: 8px 0 14px 0; }
+#curd-sess .cs-meter div { height: 100%; }
+#curd-sess .cs-grid { display: flex; flex-direction: row; flex-wrap: wrap; }
+#curd-sess .cs-cell { width: 33%; margin-bottom: 10px; }
+#curd-sess .cs-hist { display: flex; flex-direction: row; align-items: flex-end; height: 34px; margin-top: 4px; border-top: 1px solid #2A3A5A; padding-top: 10px; }
+#curd-sess .cs-hist div { flex: 1; margin-right: 3px; }
+#curd-sess .cs-tag { font-family: "CurdHead"; font-weight: 700; font-size: 12px; padding: 2px 6px; color: #0F1A2E; }
+#curd-sess .cs-foot { margin-top: 6px; font-size: 11px; color: #9AA8C2; }
