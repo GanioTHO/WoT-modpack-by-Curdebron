@@ -36,9 +36,9 @@ def _groupLines(text):
     return [u' | '.join(groups[n]) + u' = ' + n for n in order]
 
 
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4}
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'session': True}
 # funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
-features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True}
+features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True, 'session': True}
 
 
 def _loadFeatures():
@@ -50,7 +50,7 @@ def _loadFeatures():
             features[key] = bool(data.get(key, False))
     except Exception:
         LOG.info('features.json missing, all features on')
-    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle'), ('carousel', 'car_on')):
+    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle'), ('carousel', 'car_on'), ('session', 'session')):
         if not features[key]:
             state[flag] = False
 _names = {}
@@ -165,13 +165,14 @@ def _makeView(parent):
 
     class CurdViewModel(ViewModel):
         def __init__(self):
-            super(CurdViewModel, self).__init__(properties=3, commands=0)
+            super(CurdViewModel, self).__init__(properties=4, commands=0)
 
         def _initialize(self):
             super(CurdViewModel, self)._initialize()
             self._addBoolProperty('comic', state['comic'])
             self._addStringProperty('namesJson', '[]')
             self._addNumberProperty('carScale', _carScale())
+            self._addStringProperty('sessJson', '')
             gf_mod_inject(self, ALIAS, styles=[BASE + 'CurdView.css'], modules=[BASE + 'CurdView.js'])
 
     class CurdView(ViewComponent):
@@ -189,6 +190,7 @@ def _makeView(parent):
                     m._setBool(0, state['comic'])
                     m._setString(1, _vehicleNames() if state['comic'] else '[]')
                     m._setNumber(2, _carScale())
+                    m._setString(3, _sessJson(self._owner))
             except Exception:
                 LOG.exception('push failed')
 
@@ -198,6 +200,24 @@ def _makeView(parent):
             super(CurdView, self)._finalize()
 
     return CurdView(parent)
+
+
+def _sessJson(owner):
+    """Panel sesji tylko w widoku garażu; '' = brak panelu."""
+    if not state['session'] or owner is None or not _isHangar(owner):
+        return ''
+    try:
+        from gui.mods import curdebron_session
+        return curdebron_session.summary()
+    except Exception:
+        LOG.exception('session summary failed')
+        return ''
+
+
+def _hookSession():
+    from gui.mods import curdebron_session
+    curdebron_session.onChange(_pushAll)
+    curdebron_session.hook()
 
 
 def _carScale():
@@ -446,6 +466,9 @@ def _template():
     if features['comic_battle']:
         col2.append({'type': 'CheckBox', 'text': u'Comic Sans w bitwie (cały interfejs Flash, po restarcie gry)',
                      'value': state['comic_battle'], 'varName': 'comic_battle'})
+    if features['session']:
+        col2.append({'type': 'CheckBox', 'text': u'Panel statystyk sesji w garażu (liczony lokalnie, bez internetu)',
+                     'value': state['session'], 'varName': 'session'})
     return {
         'modDisplayName': u'WoT modpack by Curdebron',
         'enabled': True,
@@ -465,7 +488,8 @@ def _onSettingsChanged(linkage, newSettings):
     if linkage != LINKAGE or not isinstance(newSettings, dict):
         return
     for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle'),
-                      ('car_on', 'carousel'), ('car_scale', 'carousel'), ('car_rows', 'carousel')):
+                      ('car_on', 'carousel'), ('car_scale', 'carousel'), ('car_rows', 'carousel'),
+                      ('session', 'session')):
         if key in newSettings and features[feat]:
             state[key] = newSettings[key]
     state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]
@@ -498,7 +522,9 @@ def init():
     _step('flash font', _applyFlashFont)
     if features['names']:
         _step('names', _hookNames)
-    if features['comic'] or features['carousel']:
+    if features['session']:
+        _step('session', _hookSession)
+    if features['comic'] or features['carousel'] or features['session']:
         _step('views', _hookViews)
     _step('rows', _hookRows)
     _step('menu', _registerMenu)
@@ -507,6 +533,11 @@ def init():
 
 def fini():
     _unhookNames()
+    try:
+        from gui.mods import curdebron_session
+        curdebron_session.unhook()
+    except Exception:
+        pass
     if _hookedViewImpl[0]:
         cls, orig = _hookedViewImpl[0]
         cls._onLoaded = orig
