@@ -216,6 +216,7 @@ def find_iscc(arg):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--iscc", help="ścieżka do ISCC.exe")
     ap.add_argument("--no-compile", action="store_true", help="tylko wygeneruj .iss i CREDITS.txt")
