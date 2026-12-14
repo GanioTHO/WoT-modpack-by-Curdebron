@@ -77,7 +77,9 @@
     "UDES 03 3": "Sedes 03 3",
     "10,5 cm kan UDES 03": "10,5 cm kan Sedes 03",
     "Christie M1921": "Cycu",
-    "M1921": "Cycu"
+    "M1921": "Cycu",
+    "KR-1": "Поехали",
+    "KR-1 7x7": "Поехали"
   },
   "wspolne": [
     "net.openwg.gameface_",
