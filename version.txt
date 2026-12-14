@@ -1,4 +1,4 @@
 # Jedyne miejsce z wersją paczki. Po patchu WoT zmień "game" i podbij "v".
 name=CurdebronModpack
-game=1.27.0.1
+game=2.4.2.1
 v=1
