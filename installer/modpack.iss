@@ -88,6 +88,54 @@ begin
   Result := GameVersion;
 end;
 
+function TryDir(D: String; var R: String): Boolean;
+begin
+  D := Trim(RemoveQuotes(Trim(D)));
+  Result := (D <> '') and FileExists(AddBackslash(D) + 'WorldOfTanks.exe');
+  if Result then R := RemoveBackslashUnlessRoot(D);
+end;
+
+{ Wpisy deinstalacji WoT (Game Center / Steam): klucze zaczynające się od WOT. }
+function ScanUninstall(Root: Integer; var R: String): Boolean;
+var Keys: TArrayOfString; I: Integer; V, U: String;
+begin
+  Result := False;
+  U := 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+  if RegGetSubkeyNames(Root, U, Keys) then
+    for I := 0 to GetArrayLength(Keys) - 1 do
+      if Pos('WOT.', Uppercase(Keys[I])) = 1 then
+        if RegQueryStringValue(Root, U + '\' + Keys[I], 'InstallLocation', V) and TryDir(V, R) then
+        begin
+          Result := True;
+          Exit;
+        end;
+end;
+
+{ Ścieżka gry: rejestr -> pliki Wargaming Game Center -> typowe foldery na dyskach C–H. }
+function FindGameDir: String;
+var F: TFindRec; Dir: String; Raw: AnsiString; I: Integer; D: String;
+begin
+  Result := '';
+  if ScanUninstall(HKCU, Result) or ScanUninstall(HKLM, Result) then Exit;
+  if IsWin64 and ScanUninstall(HKLM64, Result) then Exit;
+  Dir := ExpandConstant('{commonappdata}\Wargaming.net\GameCenter\apps\wot\');
+  if FindFirst(Dir + '*', F) then
+  try
+    repeat
+      if (F.Attributes and FILE_ATTRIBUTE_DIRECTORY = 0) and LoadStringFromFile(Dir + F.Name, Raw) then
+        if TryDir(String(Raw), Result) then Exit;
+    until not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+  for I := Ord('C') to Ord('H') do
+  begin
+    D := Chr(I) + ':\';
+    if TryDir(D + 'World_of_Tanks_EU', Result) or TryDir(D + 'Games\World_of_Tanks_EU', Result) or
+       TryDir(D + 'World_of_Tanks', Result) or TryDir(D + 'Games\World_of_Tanks', Result) then Exit;
+  end;
+end;
+
 procedure ComponentsClickCheck(Sender: TObject);
 var I: Integer;
 begin
@@ -96,8 +144,13 @@ begin
 end;
 
 procedure InitializeWizard;
-var L: TNewCheckListBox;
+var L: TNewCheckListBox; D: String;
 begin
+  if not FileExists(AddBackslash(WizardForm.DirEdit.Text) + 'WorldOfTanks.exe') then
+  begin
+    D := FindGameDir;
+    if D <> '' then WizardForm.DirEdit.Text := D;
+  end;
   L := WizardForm.ComponentsList;
   L.Height := L.Height - ScaleY(48);
   DescLabel := TNewStaticText.Create(WizardForm);

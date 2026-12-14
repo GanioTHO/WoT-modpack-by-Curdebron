@@ -3,7 +3,7 @@
 ## Dla znajomych: instalacja
 1. Pobierz `CurdebronModpack_<wersja_gry>_v<n>.exe` i uruchom.
 2. Windows może pokazać **SmartScreen** („System Windows ochronił ten komputer”), bo plik nie jest podpisany. Kliknij **Więcej informacji → Uruchom mimo to**.
-3. Wskaż folder gry (domyślnie `C:\Games\World_of_Tanks_EU`). Instalator sam wykryje wersję gry.
+3. Instalator sam znajdzie folder gry i jej wersję (w razie potrzeby wskaż go ręcznie).
 4. Wybierz preset (Pełna / Minimalna / Własna) albo zaznacz mody ręcznie. Opis moda pojawia się pod listą po kliknięciu.
 5. Przy kolejnej instalacji wybór jest zapamiętany, a stare pliki paczki usuwane automatycznie.
 
