@@ -263,6 +263,12 @@ begin
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
   begin
     DeleteModExtras(GameVer(''));
+    { font Flash z moda Curdebron (tylko gdy plik jest nasz: znacznik .curdebron) }
+    if FileExists(ExpandConstant('{app}\res_mods\') + GameVer('') + '\gui\flash\fontconfig.xml.curdebron') then
+    begin
+      DeleteFile(ExpandConstant('{app}\res_mods\') + GameVer('') + '\gui\flash\fontconfig.xml');
+      DeleteFile(ExpandConstant('{app}\res_mods\') + GameVer('') + '\gui\flash\fontconfig.xml.curdebron');
+    end;
     DeleteFile(ExpandConstant('{app}\{#PackName}\Zmien_mody.exe'));
     RemoveDir(ExpandConstant('{app}\{#PackName}'));
   end;

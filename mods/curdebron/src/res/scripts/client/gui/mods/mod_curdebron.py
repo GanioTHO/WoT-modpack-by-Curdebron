@@ -18,9 +18,25 @@ try:
 except Exception:
     DEFAULT_NAMES, NAMES_VER = u'', '0'
 # nowa lista domyślna w paczce = nowy klucz w menu (stare zapisane zamiany nie przykrywają nowych)
-NAMES_KEY = 'names_' + NAMES_VER
+NAMES_KEY = 'n' + NAMES_VER + '_'
+EXTRA_LINES = 8
 
-state = {'names_on': True, 'names': DEFAULT_NAMES, 'comic': True}
+
+def _groupLines(text):
+    """'a=X; b=X; c=Y' -> ['a | b = X', 'c = Y'] (jedna linia na nową nazwę)."""
+    order, groups = [], {}
+    for part in _u(text or u'').split(u';'):
+        if u'=' not in part:
+            continue
+        old, new = [x.strip() for x in part.split(u'=', 1)]
+        if new not in groups:
+            groups[new] = []
+            order.append(new)
+        groups[new].append(old)
+    return [u' | '.join(groups[n]) + u' = ' + n for n in order]
+
+
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': False}
 _names = {}
 _origProps = {}
 _views = {}
@@ -34,17 +50,20 @@ def _u(s):
     return s
 
 
-def _parseNames(text):
-    """'Pz. Neu=Pz. Goy; Breaker=Łamacz' -> {stara: nowa} (klucze i wartości jako unicode i utf-8)."""
+def _parseNames(lines):
+    """['Pz. Neu | Pz.Kpfw. Neu = Pz. Goy', ...] -> {stara: nowa} (unicode i utf-8)."""
     result = {}
-    for part in _u(text or u'').replace(u'\n', u';').split(u';'):
-        if u'=' not in part:
+    for line in lines:
+        line = _u(line or u'')
+        if u'=' not in line:
             continue
-        old, new = part.split(u'=', 1)
-        old, new = old.strip(), new.strip()
-        if old and new:
-            result[old] = new
-            result[old.encode('utf-8')] = new.encode('utf-8')
+        olds, new = line.rsplit(u'=', 1)
+        new = new.strip()
+        for old in olds.split(u'|'):
+            old = old.strip()
+            if old and new:
+                result[old] = new
+                result[old.encode('utf-8')] = new.encode('utf-8')
     return result
 
 
@@ -207,6 +226,94 @@ def _pushAll():
             pass
 
 
+# ---------- Comic Sans w bitwie (Flash / Scaleform) ----------
+# Scaleform bierze fonty z gui/flash/fontconfig.xml; mapujemy wszystkie aliasy na systemowy "Comic Sans MS"
+# (jak XVM: <font face='...'> używa fontów z Windowsa). Plik trafia do res_mods/<wersja>, działa od następnego startu.
+FONT_FACE = 'Comic Sans MS'
+FONTCONFIG = 'gui/flash/fontconfig.xml'
+
+
+def _gameRoot():
+    import os
+    return os.getcwd()
+
+
+def _resModsDir():
+    import os
+    import re
+    try:
+        with open(os.path.join(_gameRoot(), 'paths.xml'), 'rb') as f:
+            m = re.search(br'<Path[^>]*>\s*\./(res_mods/[^<\s]+)\s*</Path>', f.read())
+        if m:
+            return os.path.join(_gameRoot(), m.group(1).decode('utf-8'))
+    except Exception:
+        LOG.exception('paths.xml')
+    return None
+
+
+def _patchFontconfig(data):
+    import re
+    count = [0]
+
+    def repl(m):
+        count[0] += 1
+        return m.group(1) + FONT_FACE.encode('utf-8') + m.group(3)
+    data = re.sub(br'(<to>\s*)([^<]+?)(\s*</to>)', repl, data)
+    data = re.sub(br'(\bto\s*=\s*")([^"]+)(")', repl, data)
+    data = re.sub(br'(\bmap\s+"[^"]+"\s*=\s*")([^"]+)(")', repl, data)
+    return data, count[0]
+
+
+def _applyFlashFont():
+    import os
+    root = _resModsDir()
+    if not root:
+        return
+    target = os.path.join(root, FONTCONFIG)
+    marker = target + '.curdebron'
+    ours = os.path.exists(marker)
+    if not state['comic_battle']:
+        if ours:
+            for f in (target, marker):
+                try:
+                    os.remove(f)
+                except Exception:
+                    pass
+            LOG.info('flash font: restored (after restart)')
+        return
+    if ours:
+        return
+    if os.path.exists(target):
+        LOG.warning('flash font: %s belongs to another mod, left alone', target)
+        return
+    import ResMgr
+    section = ResMgr.openSection(FONTCONFIG)
+    if section is None:
+        LOG.warning('flash font: %s not found', FONTCONFIG)
+        return
+    data = section.asBinary
+    dump = os.path.join(_gameRoot(), 'mods', 'configs', 'curdebron')
+    try:
+        if not os.path.isdir(dump):
+            os.makedirs(dump)
+        with open(os.path.join(dump, 'fontconfig_original.xml'), 'wb') as f:
+            f.write(data)
+    except Exception:
+        LOG.exception('flash font dump')
+    patched, n = _patchFontconfig(data)
+    if not n:
+        LOG.warning('flash font: no font mappings found, nothing changed')
+        return
+    folder = os.path.dirname(target)
+    if not os.path.isdir(folder):
+        os.makedirs(folder)
+    with open(target, 'wb') as f:
+        f.write(patched)
+    with open(marker, 'wb') as f:
+        f.write(b'1')
+    LOG.info('flash font: %d mappings -> %s (after restart)', n, FONT_FACE)
+
+
 # ---------- menu modów ----------
 
 def _settingsApi():
@@ -226,31 +333,33 @@ def _template():
         'enabled': True,
         'column1': [
             {'type': 'CheckBox', 'text': u'Własne nazwy czołgów', 'value': state['names_on'], 'varName': 'names_on'},
-            {'type': 'TextInput', 'text': u'Zamiany (stara=nowa; kolejna=...)', 'value': state['names'],
-             'varName': NAMES_KEY, 'width': 380},
+            {'type': 'Label', 'text': u'Jedna zamiana na linię: stara | inna stara = nowa. Puste pola na nowe zamiany są na dole.'},
             {'type': 'Label', 'text': u'Nazwy odświeżają się po ponownym otwarciu ekranu (np. zmiana czołgu, bitwa).'},
-        ],
+        ] + [{'type': 'TextInput', 'text': u'', 'value': line, 'varName': NAMES_KEY + str(i), 'width': 420}
+             for i, line in enumerate(state['lines'])],
         'column2': [
-            {'type': 'CheckBox', 'text': u'Comic Sans dla nazw czołgów (garaż)', 'value': state['comic'], 'varName': 'comic'},
+            {'type': 'CheckBox', 'text': u'Comic Sans dla nazw czołgów (garaż, na żywo)', 'value': state['comic'], 'varName': 'comic'},
+            {'type': 'CheckBox', 'text': u'Comic Sans w bitwie (cały interfejs Flash, po restarcie gry)',
+             'value': state['comic_battle'], 'varName': 'comic_battle'},
         ],
     }
 
 
 def _apply():
     _names.clear()
-    _names.update(_parseNames(state['names']))
+    _names.update(_parseNames(state['lines']))
     _pushAll()
 
 
 def _onSettingsChanged(linkage, newSettings):
     if linkage != LINKAGE or not isinstance(newSettings, dict):
         return
-    for key in ('names_on', 'comic'):
+    for key in ('names_on', 'comic', 'comic_battle'):
         if key in newSettings:
             state[key] = newSettings[key]
-    if NAMES_KEY in newSettings:
-        state['names'] = newSettings[NAMES_KEY]
+    state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]
     _apply()
+    _step('flash font', _applyFlashFont)
 
 
 def _registerMenu():
@@ -271,6 +380,7 @@ def _step(name, func):
 
 
 def init():
+    state['lines'] = _groupLines(DEFAULT_NAMES) + [u''] * EXTRA_LINES
     _apply()
     _step('names', _hookNames)
     _step('views', _hookViews)
