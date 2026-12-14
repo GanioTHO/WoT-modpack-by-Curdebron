@@ -42,6 +42,34 @@ function applyCarousel() {
     }
 }
 
+// Sortowanie karuzeli: łatka bundla woła window.__curdSort(a, b, nacjaIdx, typy) przed sortowaniem gry.
+let sortOrder = null;
+function cmpKey(key, a, b, nat, types) {
+    switch (key) {
+        case "nation": return nat(a) - nat(b);
+        case "level": return a.level - b.level;
+        case "-level": return b.level - a.level;
+        case "type": return (types[a.type] ?? 0) - (types[b.type] ?? 0);
+        case "premium": return a.premium === b.premium ? 0 : (a.premium ? -1 : 1);
+        case "name": return String(a.shortName).localeCompare(String(b.shortName));
+    }
+    return 0;
+}
+function applySort(order) {
+    if (order === sortOrder) return;
+    sortOrder = order;
+    const keys = order ? order.split(",") : [];
+    window.__curdSort = keys.length ? (a, b, nat, types) => {
+        for (let i = 0; i < keys.length; i++) {
+            const v = cmpKey(keys[i], a, b, nat, types);
+            if (v) return v;
+        }
+        return 0;
+    } : null;
+    const tick = window.__curdSortTick;
+    if (tick) { try { tick.set(tick.get() + 1); } catch (e) {} }
+}
+
 function schedule() {
     if (pending) return;
     pending = true;
@@ -58,6 +86,7 @@ function onUpdate() {
     if (!m || !alive()) return;
     on = !!m.comic;
     carScale = Number(m.carScale) || 0;
+    applySort(m.sortOrder || "");
     document.documentElement.classList.toggle("curd-comic", on);
     if (m.namesJson !== lastNames) {
         lastNames = m.namesJson;
