@@ -170,10 +170,19 @@ def generate(cfg, mods):
             flags = "; Flags: exclusive" if excl else ""
             comps.append(f'Name: "{name}"; Description: "{iss(m["nazwa"])}"; Types: {" ".join(types)}{flags}')
             dest = "{app}\\" + m["target"] + "\\{code:GameVer}"
+            # pliki "wspolne" (np. Gameface z Aslaina): instaluj tylko, gdy w grze nie ma już takiego moda
+            shared = [(f.name, pre) for f in (MODS / m["dir"]).glob("*") for pre in m.get("wspolne", [])
+                      if f.is_file() and f.name.lower().startswith(pre.lower())]
+            excl = ",".join(["mod.json"] + [n for n, _ in shared])
             files.append(
-                f'Source: "{m["src"]}\\*"; Excludes: "mod.json"; DestDir: "{dest}"; '
-                f'Components: {name}; Flags: ignoreversion recursesubdirs createallsubdirs'
+                f'Source: "{m["src"]}\\*"; Excludes: "{excl}"; DestDir: "{dest}"; '
+                f'Components: {name}; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist'
             )
+            for fname, pre in shared:
+                files.append(
+                    f'Source: "{m["src"]}\\{fname}"; DestDir: "{dest}"; Components: {name}; '
+                    f"Flags: ignoreversion; Check: NotPresent('{m['target']}', '{pre}')"
+                )
             desc.append((m["nazwa"], f'{m["opis"]}  (Autor: {m["autor"]})'))
             for extra in m.get("usun_przy_odinstalowaniu", []):  # pliki tworzone przez mod w grze
                 undel.append(f'Type: files; Name: "{dest}\\{extra}"')

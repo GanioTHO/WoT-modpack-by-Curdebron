@@ -47,3 +47,6 @@ Nazwy są w `zamiany` w mod.json. build.py podmienia je w plikach `.mo` z `mods/
 
 ### Aktualizacja Carousel Refined
 Pobierz nowy zip z modland, podmień 3 pliki `.wotmod` w `mods/carousel_refined/` (usuń stare wersje), zmień numer w `nazwa` w mod.json, podbij `v=` i zrób push. GitHub zbuduje nowy instalator.
+
+### Razem z Aslainem
+Najpierw instaluj Aslaina, potem tę paczkę (Aslain przy instalacji czyści folder modów). Paczka nie rusza modów Aslaina: wspólne pliki z listy `wspolne` w mod.json (np. Gameface, ModsSettingsAPI) instaluje tylko wtedy, gdy w grze jeszcze ich nie ma. Nie zaznaczaj „Wyczyść WSZYSTKIE mody”, bo to usuwa też Aslaina. Odznaczony mod znika przy następnej instalacji.

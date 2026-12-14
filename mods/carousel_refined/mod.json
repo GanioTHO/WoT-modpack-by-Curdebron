@@ -8,5 +8,12 @@
   "target": "mods",
   "grupa": null,
   "domyslny": true,
-  "usun_przy_odinstalowaniu": ["davidex.carousel_bundles.wotmod"]
+  "usun_przy_odinstalowaniu": [
+    "davidex.carousel_bundles.wotmod"
+  ],
+  "wspolne": [
+    "net.openwg.gameface_",
+    "izeberg.modssettingsapi_",
+    "davidex.carousel_refined_"
+  ]
 }
