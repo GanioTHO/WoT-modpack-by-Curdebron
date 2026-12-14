@@ -262,6 +262,7 @@ begin
   { pełne odinstalowanie przez użytkownika usuwa też kopię instalatora; ciche (przy aktualizacji) – nie }
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
   begin
+    DeleteModExtras(GameVer(''));
     DeleteFile(ExpandConstant('{app}\{#PackName}\Zmien_mody.exe'));
     RemoveDir(ExpandConstant('{app}\{#PackName}'));
   end;
