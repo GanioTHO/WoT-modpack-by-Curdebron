@@ -146,7 +146,7 @@ def generate(cfg, mods):
                 sys.exit(f"BŁĄD: grupa '{g}' występuje w kategoriach '{seen[g]}' i '{cat}'")
             seen[g] = cat
 
-    comps, files, desc = [], [], []
+    comps, files, desc, undel = [], [], [], []
     for cat in sorted(cats):
         c, cid = cats[cat], "c_" + slug(cat)
         comps.append(f'Name: "{cid}"; Description: "{iss(cat)}"')
@@ -175,6 +175,8 @@ def generate(cfg, mods):
                 f'Components: {name}; Flags: ignoreversion recursesubdirs createallsubdirs'
             )
             desc.append((m["nazwa"], f'{m["opis"]}  (Autor: {m["autor"]})'))
+            for extra in m.get("usun_przy_odinstalowaniu", []):  # pliki tworzone przez mod w grze
+                undel.append(f'Type: files; Name: "{dest}\\{extra}"')
 
     code = ["function ModDescription(const Caption: String): String;", "begin", "  Result := '';"]
     for cap, text in desc:
@@ -196,6 +198,7 @@ def generate(cfg, mods):
         "[Files]", *files,
         'Source: "..\\build\\CREDITS.txt"; DestDir: "{app}\\{#PackName}"; Flags: ignoreversion',
         "",
+        "[UninstallDelete]", *undel, "",
         "[Code]", *code, "",
     ]
     (INSTALLER / "generated.iss").write_text("\n".join(out), encoding="utf-8-sig")
