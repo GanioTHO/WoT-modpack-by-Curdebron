@@ -1,0 +1,11 @@
+[
+  {
+    "type": "Layout",
+    "id": "R.mods.curdebron.views.CurdView",
+    "path": "coui://gui/gameface/mods/curdebron/CurdView.html",
+    "parameters": {
+      "entrance": "CurdView",
+      "impl": "gameface"
+    }
+  }
+]
