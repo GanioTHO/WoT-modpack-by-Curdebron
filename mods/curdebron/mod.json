@@ -44,8 +44,8 @@
     },
     {
       "id": "comic_battle",
-      "nazwa": "Comic Sans w bitwie (cały interfejs Flash)",
-      "opis": "Zmienia font całego interfejsu Flash (bitwa i starsze ekrany) na systemowy Comic Sans. Działa po restarcie gry.",
+      "nazwa": "Comic Sans w drzewku technologicznym i bitwie (cały Flash)",
+      "opis": "Zmienia font całego interfejsu Flash (drzewko technologiczne, bitwa i starsze ekrany) na systemowy Comic Sans. Działa po restarcie gry.",
       "domyslny": false
     }
   ],
