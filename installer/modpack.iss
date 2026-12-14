@@ -276,6 +276,9 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  { Carousel Refined usunięty z paczki: sprzątnij jego wygenerowany plik, jeśli samego moda już nie ma }
+  if (CurStep = ssInstall) and not NotPresent('mods', 'davidex.carousel_bundles') and NotPresent('mods', 'davidex.carousel_refined_') then
+    DeleteFile(ExpandConstant('{app}\mods\') + GameVer('') + '\davidex.carousel_bundles.wotmod');
   if (CurStep = ssInstall) and WizardIsTaskSelected('cleanall') and not WizardSilent then
     if MsgBox('Usunąć WSZYSTKIE mody z folderów mods i res_mods, także te z Aslaina?', mbConfirmation, MB_YESNO) = IDNO then
       WizardSelectTasks('!cleanall');
