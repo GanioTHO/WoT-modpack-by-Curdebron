@@ -36,9 +36,9 @@ def _groupLines(text):
     return [u' | '.join(groups[n]) + u' = ' + n for n in order]
 
 
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True}
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70}
 # funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
-features = {'names': True, 'comic': True, 'comic_battle': True}
+features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True}
 
 
 def _loadFeatures():
@@ -50,7 +50,7 @@ def _loadFeatures():
             features[key] = bool(data.get(key, False))
     except Exception:
         LOG.info('features.json missing, all features on')
-    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle')):
+    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle'), ('carousel', 'car_on')):
         if not features[key]:
             state[flag] = False
 _names = {}
@@ -165,12 +165,13 @@ def _makeView(parent):
 
     class CurdViewModel(ViewModel):
         def __init__(self):
-            super(CurdViewModel, self).__init__(properties=2, commands=0)
+            super(CurdViewModel, self).__init__(properties=3, commands=0)
 
         def _initialize(self):
             super(CurdViewModel, self)._initialize()
             self._addBoolProperty('comic', state['comic'])
             self._addStringProperty('namesJson', '[]')
+            self._addNumberProperty('carScale', _carScale())
             gf_mod_inject(self, ALIAS, styles=[BASE + 'CurdView.css'], modules=[BASE + 'CurdView.js'])
 
     class CurdView(ViewComponent):
@@ -187,6 +188,7 @@ def _makeView(parent):
                 with self.getViewModel().transaction() as m:
                     m._setBool(0, state['comic'])
                     m._setString(1, _vehicleNames() if state['comic'] else '[]')
+                    m._setNumber(2, _carScale())
             except Exception:
                 LOG.exception('push failed')
 
@@ -196,6 +198,16 @@ def _makeView(parent):
             super(CurdView, self)._finalize()
 
     return CurdView(parent)
+
+
+def _carScale():
+    """0 = karuzela bez zmian, inaczej skala kafelków w procentach."""
+    if not state['car_on']:
+        return 0
+    try:
+        return max(30, min(100, int(state['car_scale'])))
+    except Exception:
+        return 0
 
 
 def _isHangar(view):
@@ -364,6 +376,11 @@ def _template():
     if features['comic']:
         col2.append({'type': 'CheckBox', 'text': u'Comic Sans dla nazw czołgów (garaż, na żywo)',
                      'value': state['comic'], 'varName': 'comic'})
+    if features['carousel']:
+        col2.append({'type': 'CheckBox', 'text': u'Mniejsza karuzela czołgów (na żywo)', 'value': state['car_on'], 'varName': 'car_on'})
+        col2.append({'type': 'Slider', 'text': u'Wielkość kafelków karuzeli (%)', 'minimum': 30, 'maximum': 100,
+                     'snapInterval': 5, 'value': state['car_scale'], 'format': '{{value}}%', 'varName': 'car_scale'})
+        col2.append({'type': 'Label', 'text': u'Liczbę rzędów (1/2) zmieniasz przyciskiem w filtrach karuzeli.'})
     if features['comic_battle']:
         col2.append({'type': 'CheckBox', 'text': u'Comic Sans w bitwie (cały interfejs Flash, po restarcie gry)',
                      'value': state['comic_battle'], 'varName': 'comic_battle'})
@@ -385,7 +402,8 @@ def _apply():
 def _onSettingsChanged(linkage, newSettings):
     if linkage != LINKAGE or not isinstance(newSettings, dict):
         return
-    for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle')):
+    for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle'),
+                      ('car_on', 'carousel'), ('car_scale', 'carousel')):
         if key in newSettings and features[feat]:
             state[key] = newSettings[key]
     state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]
@@ -417,7 +435,7 @@ def init():
     _step('flash font', _applyFlashFont)
     if features['names']:
         _step('names', _hookNames)
-    if features['comic']:
+    if features['comic'] or features['carousel']:
         _step('views', _hookViews)
     _step('menu', _registerMenu)
     LOG.info('Curdebron init OK')

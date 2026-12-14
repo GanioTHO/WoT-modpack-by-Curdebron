@@ -1,5 +1,5 @@
 {
-  "nazwa": "Curdebron: nazwy czołgów + Comic Sans",
+  "nazwa": "Curdebron",
   "opis": "Własna pozycja w menu modów w garażu. Zamiana nazw czołgów (garaż i bitwa) oraz Comic Sans dla nazw w garażu, włączane na żywo bez restartu gry.",
   "kategoria": "Curdebron",
   "autor": "Curdebron",
@@ -35,6 +35,12 @@
           "gui\\gameface\\mods\\curdebron"
         ]
       ]
+    },
+    {
+      "id": "carousel",
+      "nazwa": "Mniejsza karuzela czołgów",
+      "opis": "Skaluje kafelki karuzeli (30–100%), żeby zajmowała mniej miejsca i mieściła więcej czołgów. Suwak w menu modów, na żywo.",
+      "domyslny": true
     },
     {
       "id": "comic_battle",
