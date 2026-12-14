@@ -319,6 +319,7 @@ def _patchFontconfig(data):
         return m.group(1) + FONT_FACE.encode('utf-8') + m.group(3)
     data = re.sub(br'(<to>\s*)([^<]+?)(\s*</to>)', repl, data)
     data = re.sub(br'(\bto\s*=\s*")([^"]+)(")', repl, data)
+    data = re.sub(br'(<runtime>\s*)([^<]+?)(\s*</runtime>)', repl, data)
     data = re.sub(br'(\bmap\s+"[^"]+"\s*=\s*")([^"]+)(")', repl, data)
     return data, count[0]
 
