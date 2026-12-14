@@ -36,7 +36,7 @@ def _groupLines(text):
     return [u' | '.join(groups[n]) + u' = ' + n for n in order]
 
 
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70}
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4}
 # funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
 features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True}
 
@@ -351,6 +351,65 @@ def _applyFlashFont():
     LOG.info('flash font: %d mappings -> %s (after restart)', n, FONT_FACE)
 
 
+# ---------- karuzela: liczba rzędów ----------
+_providers = []
+
+
+def _rows():
+    try:
+        return max(1, min(6, int(state['car_rows'])))
+    except Exception:
+        return 2
+
+
+def _applyRows(provider):
+    from gui.mods import curdebron_rows
+    if not curdebron_rows.active[0] or not state['car_on']:
+        return
+    native = getattr(provider, '_VehicleFiltersDataProvider__rowCount', None)
+    if not native:
+        from account_helpers.settings_core import settings_constants
+        core = getattr(provider, '_VehicleFiltersDataProvider__settingsCore')
+        native = core.options.getSetting(settings_constants.GAME.CAROUSEL_TYPE).getRowCount()
+    if int(native) >= 2:
+        provider.viewModel.setCarouselRowCount(_rows())
+
+
+def _hookRows():
+    from gui.mods import curdebron_rows
+    _step('rows generate', lambda: curdebron_rows.generate(features['carousel']))
+    if not curdebron_rows.active[0]:
+        return
+    import weakref
+    from gui.impl.lobby.hangar.presenters.vehicle_filters_presenter import VehicleFiltersDataProvider as P
+    attr = '_VehicleFiltersDataProvider__updateCarousel'
+    orig = getattr(P, attr)
+
+    def updateCarousel(self, *args, **kwargs):
+        result = orig(self, *args, **kwargs)
+        try:
+            if not any(r() is self for r in _providers):
+                _providers.append(weakref.ref(self))
+            _applyRows(self)
+        except Exception:
+            LOG.exception('rows apply')
+        return result
+
+    setattr(P, attr, updateCarousel)
+
+
+def _updateProviders():
+    for ref in list(_providers):
+        p = ref()
+        if p is None:
+            _providers.remove(ref)
+            continue
+        try:
+            getattr(p, '_VehicleFiltersDataProvider__updateCarousel')()
+        except Exception:
+            LOG.exception('rows refresh')
+
+
 # ---------- menu modów ----------
 
 def _settingsApi():
@@ -380,7 +439,10 @@ def _template():
         col2.append({'type': 'CheckBox', 'text': u'Mniejsza karuzela czołgów (na żywo)', 'value': state['car_on'], 'varName': 'car_on'})
         col2.append({'type': 'Slider', 'text': u'Wielkość kafelków karuzeli (%)', 'minimum': 30, 'maximum': 100,
                      'snapInterval': 5, 'value': state['car_scale'], 'format': '{{value}}%', 'varName': 'car_scale'})
-        col2.append({'type': 'Label', 'text': u'Liczbę rzędów (1/2) zmieniasz przyciskiem w filtrach karuzeli.'})
+        col2.append({'type': 'Slider', 'text': u'Liczba rzędów karuzeli', 'minimum': 1, 'maximum': 6,
+                     'snapInterval': 1, 'value': state['car_rows'], 'format': '{{value}}', 'varName': 'car_rows'})
+        col2.append({'type': 'Label', 'text': u'Przycisk 1/2 w filtrach karuzeli: 1 = jeden rząd, 2 = liczba z suwaka. '
+                                              u'Po pierwszej instalacji i po patchu gry rzędy działają od następnego startu.'})
     if features['comic_battle']:
         col2.append({'type': 'CheckBox', 'text': u'Comic Sans w bitwie (cały interfejs Flash, po restarcie gry)',
                      'value': state['comic_battle'], 'varName': 'comic_battle'})
@@ -403,12 +465,13 @@ def _onSettingsChanged(linkage, newSettings):
     if linkage != LINKAGE or not isinstance(newSettings, dict):
         return
     for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle'),
-                      ('car_on', 'carousel'), ('car_scale', 'carousel')):
+                      ('car_on', 'carousel'), ('car_scale', 'carousel'), ('car_rows', 'carousel')):
         if key in newSettings and features[feat]:
             state[key] = newSettings[key]
     state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]
     _apply()
     _step('flash font', _applyFlashFont)
+    _step('rows update', _updateProviders)
 
 
 def _registerMenu():
@@ -437,6 +500,7 @@ def init():
         _step('names', _hookNames)
     if features['comic'] or features['carousel']:
         _step('views', _hookViews)
+    _step('rows', _hookRows)
     _step('menu', _registerMenu)
     LOG.info('Curdebron init OK')
 
