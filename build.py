@@ -185,7 +185,7 @@ def generate(cfg, mods):
                 )
             desc.append((m["nazwa"], f'{m["opis"]}  (Autor: {m["autor"]})'))
             for extra in m.get("usun_przy_odinstalowaniu", []):  # pliki tworzone przez mod w grze
-                undel.append(f'Type: files; Name: "{dest}\\{extra}"')
+                undel.append(f"  DeleteFile(ExpandConstant('{{app}}\\{m['target']}\\') + Ver + '\\{pas(extra)}');")
 
     code = ["function ModDescription(const Caption: String): String;", "begin", "  Result := '';"]
     for cap, text in desc:
@@ -207,8 +207,9 @@ def generate(cfg, mods):
         "[Files]", *files,
         'Source: "..\\build\\CREDITS.txt"; DestDir: "{app}\\{#PackName}"; Flags: ignoreversion',
         "",
-        "[UninstallDelete]", *undel, "",
         "[Code]", *code, "",
+        "{ pliki tworzone przez mody w grze; tylko przy ręcznym odinstalowaniu, nie przy aktualizacji paczki }",
+        "procedure DeleteModExtras(const Ver: String);", "begin", *undel, "end;", "",
     ]
     (INSTALLER / "generated.iss").write_text("\n".join(out), encoding="utf-8-sig")
 
