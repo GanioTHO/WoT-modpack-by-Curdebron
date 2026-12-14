@@ -38,8 +38,8 @@
     },
     {
       "id": "carousel",
-      "nazwa": "Mniejsza karuzela czołgów",
-      "opis": "Skaluje kafelki karuzeli (30–100%), żeby zajmowała mniej miejsca i mieściła więcej czołgów. Suwak w menu modów, na żywo.",
+      "nazwa": "Karuzela: 1–6 rzędów i mniejsze kafelki",
+      "opis": "Liczba rzędów 1–6 i wielkość kafelków 30–100%, ustawiane w menu modów. Rzędy działają od następnego startu gry po instalacji i po każdym patchu.",
       "domyslny": true
     },
     {
@@ -48,5 +48,8 @@
       "opis": "Zmienia font całego interfejsu Flash (bitwa i starsze ekrany) na systemowy Comic Sans. Działa po restarcie gry.",
       "domyslny": false
     }
+  ],
+  "usun_przy_odinstalowaniu": [
+    "curdebron.carousel.wotmod"
   ]
 }
