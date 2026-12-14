@@ -11,7 +11,10 @@
   "typ": "mo_patch",
   "zamiany": {
     "Pz. Neu": "Pz. Goy",
+    "Pz.Kpfw. Neu": "Pz.Kpfw. Goy",
     "Breaker": "Łamacz",
-    "Śelma": "Siema"
+    "AT-FV230 Breaker": "AT-FV230 Łamacz",
+    "Šelma": "Siema",
+    "LPT-67 Šelma": "LPT-67 Siema"
   }
 }
