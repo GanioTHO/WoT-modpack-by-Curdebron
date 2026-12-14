@@ -44,3 +44,6 @@ Nazwy są w `zamiany` w mod.json. build.py podmienia je w plikach `.mo` z `mods/
 1. Sprawdź, które mody mają nowe wersje (strony autorów), i podmień ich pliki w `mods\<id>\`.
 2. W `version.txt` ustaw `game=` na nową wersję i podbij `v=`.
 3. `python build.py` i rozdaj nowy .exe. Instalator sam znajdzie nowy folder wersji (z `paths.xml` gry).
+
+### Aktualizacja Carousel Refined
+Pobierz nowy zip z modland, podmień 3 pliki `.wotmod` w `mods/carousel_refined/` (usuń stare wersje), zmień numer w `nazwa` w mod.json, podbij `v=` i zrób push. GitHub zbuduje nowy instalator.
