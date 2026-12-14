@@ -1,0 +1,11 @@
+{
+  "nazwa": "Minimapa (test)",
+  "opis": "Atrapa moda minimapy (w praktyce plik .wotmod).",
+  "kategoria": "Interfejs",
+  "autor": "Tester",
+  "zrodlo": "https://example.com/minimapa",
+  "zgoda_autora": true,
+  "target": "mods",
+  "grupa": null,
+  "domyslny": false
+}

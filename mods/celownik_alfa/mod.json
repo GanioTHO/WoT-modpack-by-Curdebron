@@ -1,0 +1,11 @@
+{
+  "nazwa": "Celownik Alfa (test)",
+  "opis": "Atrapa celownika do testu menu. Zielony, minimalistyczny.",
+  "kategoria": "Celowniki",
+  "autor": "Tester",
+  "zrodlo": "https://example.com/celownik-alfa",
+  "zgoda_autora": true,
+  "target": "res_mods",
+  "grupa": "celownik",
+  "domyslny": true
+}

@@ -1,0 +1,4 @@
+build/
+dist/
+installer/generated.iss
+__pycache__/
