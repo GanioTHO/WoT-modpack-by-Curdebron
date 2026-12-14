@@ -14,7 +14,6 @@ DisableDirPage=no
 DisableProgramGroupPage=yes
 UsePreviousAppDir=yes
 UsePreviousSetupType=yes
-UsePreviousComponents=yes
 UsePreviousTasks=no
 UninstallFilesDir={app}\{#PackName}
 UninstallDisplayName={#PackName} (WoT)
