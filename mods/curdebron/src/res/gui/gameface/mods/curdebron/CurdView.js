@@ -8,6 +8,7 @@ let names = new Set();
 let lastNames = null;
 let on = false;
 let pending = false;
+let carScale = 0;
 
 function alive() { return window.__curdRun === RUN; }
 
@@ -22,16 +23,41 @@ function markNames(root) {
     }
 }
 
+// Mniejsza karuzela: skalujemy cały pasek karuzeli od lewego dolnego rogu i poszerzamy go o 1/skala,
+// więc mieszczą się kolejne kolumny kafelków, a ikony skalują się razem z kafelkami.
+function applyCarousel() {
+    const els = document.querySelectorAll('[class*="Page_carousel_"]');
+    for (let i = 0; i < els.length; i++) {
+        const el = els[i], st = el.style;
+        if (carScale > 0 && carScale < 100) {
+            const k = carScale / 100;
+            st.transformOrigin = "left bottom";
+            st.transform = "scale(" + k + ")";
+            st.width = (100 / k) + "%";
+            el.dataset.curdScaled = "1";
+        } else if (el.dataset.curdScaled) {
+            st.transform = ""; st.width = ""; st.transformOrigin = "";
+            delete el.dataset.curdScaled;
+        }
+    }
+}
+
 function schedule() {
-    if (pending || !on) return;
+    if (pending) return;
     pending = true;
-    requestAnimationFrame(() => { pending = false; if (alive()) markNames(document.body); });
+    requestAnimationFrame(() => {
+        pending = false;
+        if (!alive()) return;
+        applyCarousel();
+        if (on) markNames(document.body);
+    });
 }
 
 function onUpdate() {
     const m = model.model;
     if (!m || !alive()) return;
     on = !!m.comic;
+    carScale = Number(m.carScale) || 0;
     document.documentElement.classList.toggle("curd-comic", on);
     if (m.namesJson !== lastNames) {
         lastNames = m.namesJson;
