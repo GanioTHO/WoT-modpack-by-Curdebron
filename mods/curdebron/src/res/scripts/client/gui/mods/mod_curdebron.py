@@ -301,6 +301,36 @@ def _patchFontconfig(data):
     return data, count[0]
 
 
+def _serialize(name, section):
+    # DataSection -> tekst XML (gdy plik w paczce jest w formacie binarnym)
+    children = list(section.items())
+    if not children:
+        return '<%s>%s</%s>' % (name, section.asString, name)
+    return '<%s>%s</%s>' % (name, ''.join(_serialize(k, v) for k, v in children), name)
+
+
+def _readFontconfig():
+    # surowy plik z paczek gry (ResMgr.asBinary zwraca pusty bufor dla sparsowanego XML)
+    import zipfile
+    from gui.mods import curdebron_rows
+    data = None
+    try:
+        for pkg in curdebron_rows._paths()[1]:
+            zf = zipfile.ZipFile(pkg)
+            if FONTCONFIG in zf.namelist():
+                data = zf.read(FONTCONFIG)
+                break
+    except Exception:
+        LOG.exception('flash font: pkg read')
+    if data and not data.startswith(b'\x45\x4e\xa1\x62'):
+        return data
+    import ResMgr
+    section = ResMgr.openSection(FONTCONFIG)
+    if section is None:
+        return None
+    return _serialize('fontconfig.xml', section).encode('utf-8')
+
+
 def _applyFlashFont():
     import os
     root = _resModsDir()
@@ -323,12 +353,10 @@ def _applyFlashFont():
     if os.path.exists(target):
         LOG.warning('flash font: %s belongs to another mod, left alone', target)
         return
-    import ResMgr
-    section = ResMgr.openSection(FONTCONFIG)
-    if section is None:
+    data = _readFontconfig()
+    if not data:
         LOG.warning('flash font: %s not found', FONTCONFIG)
         return
-    data = section.asBinary
     dump = os.path.join(_gameRoot(), 'mods', 'configs', 'curdebron')
     try:
         if not os.path.isdir(dump):
@@ -339,7 +367,7 @@ def _applyFlashFont():
         LOG.exception('flash font dump')
     patched, n = _patchFontconfig(data)
     if not n:
-        LOG.warning('flash font: no font mappings found, nothing changed')
+        LOG.warning('flash font: no font mappings found, nothing changed: %r', data[:300])
         return
     folder = os.path.dirname(target)
     if not os.path.isdir(folder):
@@ -444,7 +472,7 @@ def _template():
         col2.append({'type': 'Label', 'text': u'Przycisk 1/2 w filtrach karuzeli: 1 = jeden rząd, 2 = liczba z suwaka. '
                                               u'Po pierwszej instalacji i po patchu gry rzędy działają od następnego startu.'})
     if features['comic_battle']:
-        col2.append({'type': 'CheckBox', 'text': u'Comic Sans w bitwie (cały interfejs Flash, po restarcie gry)',
+        col2.append({'type': 'CheckBox', 'text': u'Comic Sans w drzewku technologicznym i bitwie (cały Flash, po restarcie gry)',
                      'value': state['comic_battle'], 'varName': 'comic_battle'})
     return {
         'modDisplayName': u'WoT modpack by Curdebron',
