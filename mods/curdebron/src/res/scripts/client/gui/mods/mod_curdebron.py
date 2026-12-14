@@ -36,7 +36,7 @@ def _groupLines(text):
     return [u' | '.join(groups[n]) + u' = ' + n for n in order]
 
 
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4}
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'sort_on': True, 'sort1': 1, 'sort2': 2, 'sort3': 4}
 # funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
 features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True}
 
@@ -165,13 +165,14 @@ def _makeView(parent):
 
     class CurdViewModel(ViewModel):
         def __init__(self):
-            super(CurdViewModel, self).__init__(properties=3, commands=0)
+            super(CurdViewModel, self).__init__(properties=4, commands=0)
 
         def _initialize(self):
             super(CurdViewModel, self)._initialize()
             self._addBoolProperty('comic', state['comic'])
             self._addStringProperty('namesJson', '[]')
             self._addNumberProperty('carScale', _carScale())
+            self._addStringProperty('sortOrder', _sortOrder())
             gf_mod_inject(self, ALIAS, styles=[BASE + 'CurdView.css'], modules=[BASE + 'CurdView.js'])
 
     class CurdView(ViewComponent):
@@ -189,6 +190,7 @@ def _makeView(parent):
                     m._setBool(0, state['comic'])
                     m._setString(1, _vehicleNames() if state['comic'] else '[]')
                     m._setNumber(2, _carScale())
+                    m._setString(3, _sortOrder())
             except Exception:
                 LOG.exception('push failed')
 
@@ -198,6 +200,26 @@ def _makeView(parent):
             super(CurdView, self)._finalize()
 
     return CurdView(parent)
+
+
+# sortowanie karuzeli: klucze rozumiane przez CurdView.js (window.__curdSort)
+SORT_KEYS = ['', 'nation', '-level', 'level', 'type', 'premium', 'name']
+SORT_LABELS = [u'(nic)', u'Nacja', u'Tier malejąco', u'Tier rosnąco', u'Typ czołgu', u'Premium najpierw', u'Nazwa']
+
+
+def _sortOrder():
+    """'' = sortowanie gry, inaczej np. 'nation,-level,type'."""
+    if not (features['carousel'] and state['car_on'] and state['sort_on']):
+        return ''
+    keys = []
+    for k in ('sort1', 'sort2', 'sort3'):
+        try:
+            key = SORT_KEYS[int(state[k])]
+        except Exception:
+            key = ''
+        if key and key.lstrip('-') not in [x.lstrip('-') for x in keys]:
+            keys.append(key)
+    return ','.join(keys)
 
 
 def _carScale():
@@ -469,6 +491,10 @@ def _template():
                      'snapInterval': 5, 'value': state['car_scale'], 'format': '{{value}}%', 'varName': 'car_scale'})
         col2.append({'type': 'Slider', 'text': u'Liczba rzędów karuzeli', 'minimum': 1, 'maximum': 6,
                      'snapInterval': 1, 'value': state['car_rows'], 'format': '{{value}}', 'varName': 'car_rows'})
+        col2.append({'type': 'CheckBox', 'text': u'Własne sortowanie karuzeli (na żywo)', 'value': state['sort_on'], 'varName': 'sort_on'})
+        for i, k in enumerate(('sort1', 'sort2', 'sort3')):
+            col2.append({'type': 'Dropdown', 'text': u'Sortuj %d.' % (i + 1), 'options': [{'label': l} for l in SORT_LABELS],
+                         'value': state[k], 'varName': k, 'width': 200})
         col2.append({'type': 'Label', 'text': u'Przycisk 1/2 w filtrach karuzeli: 1 = jeden rząd, 2 = liczba z suwaka. '
                                               u'Po pierwszej instalacji i po patchu gry rzędy działają od następnego startu.'})
     if features['comic_battle']:
@@ -493,7 +519,8 @@ def _onSettingsChanged(linkage, newSettings):
     if linkage != LINKAGE or not isinstance(newSettings, dict):
         return
     for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle'),
-                      ('car_on', 'carousel'), ('car_scale', 'carousel'), ('car_rows', 'carousel')):
+                      ('car_on', 'carousel'), ('car_scale', 'carousel'), ('car_rows', 'carousel'),
+                      ('sort_on', 'carousel'), ('sort1', 'carousel'), ('sort2', 'carousel'), ('sort3', 'carousel')):
         if key in newSettings and features[feat]:
             state[key] = newSettings[key]
     state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]

@@ -56,6 +56,10 @@ def patch(source):
     if len(found) != 1:
         return None, ['zmienna rzędów: %d trafień' % len(found)]
     R = found[0]
+    boxes = re.findall(r'(\w+)\.box\(n,\{deep:!1\}\)', source)
+    if len(boxes) != 1:
+        return None, ['box: %d trafień' % len(boxes)]
+    B = boxes[0]
     rules = [
         ('szerokość kafelka', r'\(2===e\?t\.double:t\.single\)', '(1<e?t.double:t.single)'),
         ('widoczne sloty', r'(\w)&&(\w)\(2!==t\?\{', r'\1&&\2(1===t?{'),
@@ -69,6 +73,12 @@ def patch(source):
         ('klawiatura', r'(function\(e,t,a,s,\w\)\{const \w=)2===s;', r'\g<1>1<s;'),
         ('pasek', r'className:(\w+)\(([\w$.]+),2===(\w+)&&([\w$.]+)\),children:',
          r'className:\1(\2,1<\3&&\4,2<\3&&"curd-rows-"+\3),children:'),
+        # sortowanie: porównanie najpierw pyta window.__curdSort (CurdView.js), licznik wymusza przesortowanie na żywo
+        ('sortowanie',
+         r'(function \w+\(e,t,a,s\)\{if\(a\.favorite!==s\.favorite\)return a\.favorite\?-1:1;)(const n=e\[(\w+)\(a\.nationId\)\])',
+         r'\1{const cuS=window.__curdSort;if(cuS){const cuV=cuS(a,s,cuX=>e[\3(cuX.nationId)]??0,t);if(cuV)return cuV}}\2'),
+        ('sortowanie odśwież', r'(\w+\.primitive\(\(\)=>\{)(const t=\[\.\.\.\w+\.getAll\(\)\],a=e\.requires\.filters\.model\.computes\.nationToIndex\(\);)',
+         r'\1(window.__curdSortTick||(window.__curdSortTick=%s.box(0))).get();\2' % B),
     ]
     problems = []
     text = source
