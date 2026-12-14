@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import unicodedata
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -97,6 +98,38 @@ def build_mo_patch(d, m):
     return True
 
 
+def build_wotmod(d, m):
+    """mods/<id>/src -> build/mods/<id>/<wotmod_id>.wotmod (bez kompresji). .py kompiluje Python 2.7 (env PY2)."""
+    import py_compile
+    work = BUILD / "wotmod" / d.name
+    shutil.rmtree(work, ignore_errors=True)
+    shutil.copytree(d / "src", work)
+    pairs = []
+    for k, v in m.get("zamiany", {}).items():
+        pairs.append(f"{k}={v}")
+    defaults = work / "res/scripts/client/gui/mods/curdebron_defaults.py"
+    defaults.write_text("# -*- coding: utf-8 -*-\nNAMES = u" + repr("; ".join(pairs)) + "\n", encoding="utf-8")
+    py2 = os.environ.get("PY2")
+    for py in list(work.rglob("*.py")):
+        py_compile.compile(str(py), doraise=True)  # test składni (Python 3)
+        if py2:
+            rel = py.relative_to(work).as_posix()
+            subprocess.run([py2, "-c", "import py_compile,sys; py_compile.compile(sys.argv[1], dfile=sys.argv[2], doraise=True)",
+                            str(py), rel], check=True)
+            py.unlink()
+    for c in work.rglob("__pycache__"):
+        shutil.rmtree(c)
+    if not py2:
+        print(f"OSTRZEŻENIE: {d.name} – brak PY2, .wotmod ma pliki .py (tylko do testu)")
+    out = BUILD / "mods" / d.name
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    with zipfile.ZipFile(out / f"{m['wotmod_id']}.wotmod", "w", zipfile.ZIP_STORED) as z:
+        for f in sorted(work.rglob("*")):
+            if f.is_file():
+                z.write(f, f.relative_to(work).as_posix())
+
+
 def load_mods():
     mods = []
     for d in sorted(p for p in MODS.iterdir() if p.is_dir()):
@@ -113,7 +146,10 @@ def load_mods():
         if m.get("zgoda_autora") is not True:
             print(f"OSTRZEŻENIE: {d.name} – brak zgody autora na dystrybucję, pomijam")
             continue
-        if m.get("typ") == "mo_patch":
+        if m.get("typ") == "wotmod":
+            build_wotmod(d, m)
+            m["src"] = f"..\\build\\mods\\{d.name}"
+        elif m.get("typ") == "mo_patch":
             if not build_mo_patch(d, m):
                 continue
             m["src"] = f"..\\build\\mods\\{d.name}"
@@ -171,6 +207,11 @@ def generate(cfg, mods):
             comps.append(f'Name: "{name}"; Description: "{iss(m["nazwa"])}"; Types: {" ".join(types)}{flags}')
             dest = "{app}\\" + m["target"] + "\\{code:GameVer}"
             # pliki "wspolne" (np. Gameface z Aslaina): instaluj tylko, gdy w grze nie ma już takiego moda
+            for src, tgt, sub in m.get("z_systemu", []):  # pliki z Windowsa (np. font), nie z paczki
+                files.append(
+                    f'Source: "{src}"; DestDir: "{{app}}\\{tgt}\\{{code:GameVer}}\\{sub}"; Components: {name}; '
+                    "Flags: external skipifsourcedoesntexist ignoreversion"
+                )
             shared = [(f.name, pre) for f in (MODS / m["dir"]).glob("*") for pre in m.get("wspolne", [])
                       if f.is_file() and f.name.lower().startswith(pre.lower())]
             excl = ",".join(["mod.json"] + [n for n, _ in shared])
@@ -180,7 +221,7 @@ def generate(cfg, mods):
             )
             for fname, pre in shared:
                 files.append(
-                    f'Source: "{m["src"]}\\{fname}"; DestDir: "{dest}"; Components: {name}; '
+                    f'Source: "..\\mods\\{m["dir"]}\\{fname}"; DestDir: "{dest}"; Components: {name}; '
                     f"Flags: ignoreversion; Check: NotPresent('{m['target']}', '{pre}')"
                 )
             desc.append((m["nazwa"], f'{m["opis"]}  (Autor: {m["autor"]})'))

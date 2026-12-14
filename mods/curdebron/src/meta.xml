@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+    <id>curdebron.modpack</id>
+    <version>1.0.0</version>
+    <name>WoT modpack by Curdebron</name>
+    <description>Menu modów Curdebron: własne nazwy czołgów i Comic Sans (na żywo). Wymaga net.openwg.gameface i ModsSettingsAPI.</description>
+</root>

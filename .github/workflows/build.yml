@@ -11,6 +11,11 @@ jobs:
       - name: Inno Setup
         shell: pwsh
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Python 2.7 (kompilacja .pyc dla klienta WoT)
+        shell: pwsh
+        run: |
+          choco install python2 -y --no-progress
+          echo "PY2=C:\Python27\python.exe" >> $env:GITHUB_ENV
       - run: python build.py
       - uses: actions/upload-artifact@v4
         with:

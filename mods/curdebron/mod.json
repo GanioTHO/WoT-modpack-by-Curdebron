@@ -1,0 +1,25 @@
+{
+  "nazwa": "Curdebron: nazwy czołgów + Comic Sans",
+  "opis": "Własna pozycja w menu modów w garażu. Zamiana nazw czołgów (garaż i bitwa) oraz Comic Sans dla nazw w garażu, włączane na żywo bez restartu gry.",
+  "kategoria": "Interfejs",
+  "autor": "Curdebron",
+  "zrodlo": "https://github.com/GanioTHO/WoT-modpack-by-Curdebron",
+  "zgoda_autora": true,
+  "target": "mods",
+  "grupa": null,
+  "domyslny": true,
+  "typ": "wotmod",
+  "wotmod_id": "curdebron.modpack_1.0.0",
+  "zamiany": {},
+  "wspolne": [
+    "net.openwg.gameface_",
+    "izeberg.modssettingsapi_"
+  ],
+  "z_systemu": [
+    [
+      "{fonts}\\comic.ttf",
+      "res_mods",
+      "gui\\gameface\\mods\\curdebron"
+    ]
+  ]
+}

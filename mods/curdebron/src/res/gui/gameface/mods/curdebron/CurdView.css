@@ -1,0 +1,13 @@
+/* WoT modpack by Curdebron: Comic Sans dla nazw czołgów. Font kopiuje instalator z C:\Windows\Fonts. */
+@font-face {
+    font-family: "CurdComic";
+    src: url("coui://gui/gameface/mods/curdebron/comic.ttf");
+}
+.curd-comic [class*="Vehicle_name_"],
+.curd-comic [class*="ehicleName"],
+.curd-comic [class*="ankName"],
+.curd-comic [class*="TankInfo_text_"],
+.curd-comic [class*="VehicleTitle_name"],
+.curd-comic .curd-comic-name {
+    font-family: "CurdComic", "Comic Sans MS" !important;
+}
