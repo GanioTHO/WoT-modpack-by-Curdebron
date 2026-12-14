@@ -118,14 +118,23 @@ def _layoutID():
         return -1
 
 
+_namesJson = [None]
+
+
 def _vehicleNames():
+    if _namesJson[0] is None or _namesJson[0] == '[]':
+        _namesJson[0] = _collectNames()
+    return _namesJson[0]
+
+
+def _collectNames():
     names = set()
     try:
         from helpers import dependency
         from skeletons.gui.shared import IItemsCache
         from gui.shared.utils.requesters import REQ_CRITERIA
         items = dependency.instance(IItemsCache).items
-        for v in items.getVehicles(REQ_CRITERIA.INVENTORY).values():
+        for v in items.getVehicles(REQ_CRITERIA.EMPTY).values():
             names.add(_u(v.userName))
             names.add(_u(v.shortUserName))
     except Exception:
@@ -191,7 +200,7 @@ def _isHangar(view):
 
 def _tryInject(view):
     layoutID = _layoutID()
-    if layoutID < 0 or view.layoutID == layoutID or id(view) in _views or not _isHangar(view):
+    if layoutID < 0 or view.layoutID == layoutID or id(view) in _views:
         return
     try:
         child = _makeView(view)
@@ -348,6 +357,7 @@ def _template():
 def _apply():
     _names.clear()
     _names.update(_parseNames(state['lines']))
+    _namesJson[0] = None
     _pushAll()
 
 
