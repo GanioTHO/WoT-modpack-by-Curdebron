@@ -186,7 +186,7 @@ def generate(cfg, mods):
                 sys.exit(f"BŁĄD: grupa '{g}' występuje w kategoriach '{seen[g]}' i '{cat}'")
             seen[g] = cat
 
-    comps, files, desc, undel = [], [], [], []
+    comps, files, desc, undel, features = [], [], [], [], []
     for cat in sorted(cats):
         c, cid = cats[cat], "c_" + slug(cat)
         comps.append(f'Name: "{cid}"; Description: "{iss(cat)}"')
@@ -208,7 +208,27 @@ def generate(cfg, mods):
             if m.get("domyslny"):
                 types.insert(0, "minimal")
             flags = "; Flags: exclusive" if excl else ""
-            comps.append(f'Name: "{name}"; Description: "{iss(m["nazwa"])}"; Types: {" ".join(types)}{flags}')
+            subs = m.get("podkomponenty", [])
+            if subs:
+                # mod podzielony na funkcje: każda to osobny checkbox, pliki moda idą, gdy zaznaczona dowolna
+                comp_of = {}
+                for sub in subs:
+                    sname = f'{name}_{sub["id"]}'
+                    comp_of[sub["id"]] = sname
+                    stypes = ["custom"] + (["full"] if (e[3] if excl else True) else [])
+                    if sub.get("domyslny"):
+                        stypes.insert(0, "minimal")
+                    comps.append(f'Name: "{sname}"; Description: "{iss(sub["nazwa"])}"; Types: {" ".join(stypes)}{flags}')
+                    desc.append((sub["nazwa"], f'{sub["opis"]}  (Autor: {m["autor"]})'))
+                    for src, tgt, subdir in sub.get("z_systemu", []):
+                        files.append(
+                            f'Source: "{src}"; DestDir: "{{app}}\\{tgt}\\{{code:GameVer}}\\{subdir}"; Components: {sname}; '
+                            "Flags: external skipifsourcedoesntexist ignoreversion"
+                        )
+                features.append((m["funkcje_plik"], comp_of))
+                name = " or ".join(comp_of.values())
+            else:
+                comps.append(f'Name: "{name}"; Description: "{iss(m["nazwa"])}"; Types: {" ".join(types)}{flags}')
             dest = "{app}\\" + m["target"] + "\\{code:GameVer}"
             # pliki "wspolne" (np. Gameface z Aslaina): instaluj tylko, gdy w grze nie ma już takiego moda
             for src, tgt, sub in m.get("z_systemu", []):  # pliki z Windowsa (np. font), nie z paczki
@@ -228,7 +248,8 @@ def generate(cfg, mods):
                     f'Source: "..\\mods\\{m["dir"]}\\{fname}"; DestDir: "{dest}"; Components: {name}; '
                     f"Flags: ignoreversion; Check: NotPresent('{m['target']}', '{pre}')"
                 )
-            desc.append((m["nazwa"], f'{m["opis"]}  (Autor: {m["autor"]})'))
+            if not subs:
+                desc.append((m["nazwa"], f'{m["opis"]}  (Autor: {m["autor"]})'))
             for extra in m.get("usun_przy_odinstalowaniu", []):  # pliki tworzone przez mod w grze
                 undel.append(f"  DeleteFile(ExpandConstant('{{app}}\\{m['target']}\\') + Ver + '\\{pas(extra)}');")
 
@@ -237,6 +258,13 @@ def generate(cfg, mods):
         code.append(f"  if Caption = '{pas(cap)}' then Result := '{pas(text)}';")
     code.append("end;")
 
+    feat = []
+    for path, comp_of in features:
+        parts = " + ', ' + ".join(
+            f"'\"{fid}\": ' + BoolToJson(WizardIsComponentSelected('{c}'))" for fid, c in comp_of.items())
+        feat.append(f"  S := '{{' + {parts} + '}}';")
+        feat.append(f"  ForceDirectories(ExtractFileDir(ExpandConstant('{{app}}\\{path}')));")
+        feat.append(f"  SaveStringToFile(ExpandConstant('{{app}}\\{path}'), S, False);")
     out = [
         "; WYGENEROWANE przez build.py – nie edytuj ręcznie",
         f'#define PackName "{cfg["name"]}"',
@@ -255,6 +283,9 @@ def generate(cfg, mods):
         "[Code]", *code, "",
         "{ pliki tworzone przez mody w grze; tylko przy ręcznym odinstalowaniu, nie przy aktualizacji paczki }",
         "procedure DeleteModExtras(const Ver: String);", "begin", *undel, "end;", "",
+        "{ które funkcje modów zaznaczono w instalatorze -> plik JSON czytany przez mod w grze }",
+        "function BoolToJson(B: Boolean): String;", "begin", "  if B then Result := 'true' else Result := 'false';", "end;", "",
+        "procedure WriteModFeatures;", "var S: String;", "begin", *feat, "end;", "",
     ]
     (INSTALLER / "generated.iss").write_text("\n".join(out), encoding="utf-8-sig")
 
