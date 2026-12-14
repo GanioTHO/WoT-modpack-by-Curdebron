@@ -98,6 +98,21 @@ def build_mo_patch(d, m):
     return True
 
 
+def write_wn8exp(url, dest):
+    """Tabela oczekiwanych wartości WN8 (format XVM wn8exp.json) -> moduł Pythona w modzie. Błąd = mod bez WN8."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            data = json.loads(r.read().decode("utf-8"))["data"]
+        rows = {int(x["IDNum"]): tuple(round(float(x[k]), 3) for k in
+                ("expDamage", "expSpot", "expFrag", "expDef", "expWinRate")) for x in data}
+    except Exception as e:
+        print(f"OSTRZEŻENIE: nie pobrano tabeli WN8 ({e}), panel sesji pokaże obrażenia zamiast WN8")
+        return
+    dest.write_text("EXP = " + repr(rows) + "\n", encoding="utf-8")
+    print(f"WN8: {len(rows)} czołgów")
+
+
 def build_wotmod(d, m):
     """mods/<id>/src -> build/mods/<id>/<wotmod_id>.wotmod (bez kompresji). .py kompiluje Python 2.7 (env PY2)."""
     import py_compile
@@ -113,6 +128,8 @@ def build_wotmod(d, m):
     ver = hashlib.md5(joined.encode("utf-8")).hexdigest()[:6]
     defaults.write_text("# -*- coding: utf-8 -*-\nNAMES = u" + repr(joined) + "\nNAMES_VER = '" + ver + "'\n",
                         encoding="utf-8")
+    if m.get("wn8_url"):
+        write_wn8exp(m["wn8_url"], work / "res/scripts/client/gui/mods/curdebron_wn8exp.py")
     py2 = os.environ.get("PY2")
     for py in list(work.rglob("*.py")):
         py_compile.compile(str(py), doraise=True)  # test składni (Python 3)
