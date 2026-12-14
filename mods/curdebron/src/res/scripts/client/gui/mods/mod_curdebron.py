@@ -14,9 +14,11 @@ ALIAS = 'CurdView'
 BASE = 'coui://gui/gameface/mods/curdebron/'
 
 try:
-    from gui.mods.curdebron_defaults import NAMES as DEFAULT_NAMES
+    from gui.mods.curdebron_defaults import NAMES as DEFAULT_NAMES, NAMES_VER
 except Exception:
-    DEFAULT_NAMES = u''
+    DEFAULT_NAMES, NAMES_VER = u'', '0'
+# nowa lista domyślna w paczce = nowy klucz w menu (stare zapisane zamiany nie przykrywają nowych)
+NAMES_KEY = 'names_' + NAMES_VER
 
 state = {'names_on': True, 'names': DEFAULT_NAMES, 'comic': True}
 _names = {}
@@ -225,7 +227,7 @@ def _template():
         'column1': [
             {'type': 'CheckBox', 'text': u'Własne nazwy czołgów', 'value': state['names_on'], 'varName': 'names_on'},
             {'type': 'TextInput', 'text': u'Zamiany (stara=nowa; kolejna=...)', 'value': state['names'],
-             'varName': 'names', 'width': 380},
+             'varName': NAMES_KEY, 'width': 380},
             {'type': 'Label', 'text': u'Nazwy odświeżają się po ponownym otwarciu ekranu (np. zmiana czołgu, bitwa).'},
         ],
         'column2': [
@@ -243,9 +245,11 @@ def _apply():
 def _onSettingsChanged(linkage, newSettings):
     if linkage != LINKAGE or not isinstance(newSettings, dict):
         return
-    for key in ('names_on', 'names', 'comic'):
+    for key in ('names_on', 'comic'):
         if key in newSettings:
             state[key] = newSettings[key]
+    if NAMES_KEY in newSettings:
+        state['names'] = newSettings[NAMES_KEY]
     _apply()
 
 
