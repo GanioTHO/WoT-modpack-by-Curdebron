@@ -1,0 +1,17 @@
+{
+  "nazwa": "Własne nazwy czołgów",
+  "opis": "Zmienia wyświetlane nazwy wybranych czołgów (tylko u Ciebie, czysto kosmetyczne).",
+  "kategoria": "Interfejs",
+  "autor": "Curdebron",
+  "zrodlo": "https://github.com/GanioTHO/WoT-modpack-by-Curdebron",
+  "zgoda_autora": true,
+  "target": "res_mods",
+  "grupa": null,
+  "domyslny": true,
+  "typ": "mo_patch",
+  "zamiany": {
+    "Pz. Neu": "Pz. Goy",
+    "Breaker": "Łamacz",
+    "Śelma": "Siema"
+  }
+}

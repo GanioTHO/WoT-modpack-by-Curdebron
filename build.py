@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import unicodedata
@@ -43,6 +44,59 @@ def read_config():
     return cfg
 
 
+def read_mo(data):
+    e = "<" if struct.unpack("<I", data[:4])[0] == 0x950412DE else ">"
+    n, oo, to = struct.unpack(e + "3I", data[8:20])
+    out = []
+    for i in range(n):
+        kl, ko = struct.unpack(e + "2I", data[oo + 8 * i:oo + 8 * i + 8])
+        vl, vo = struct.unpack(e + "2I", data[to + 8 * i:to + 8 * i + 8])
+        out.append((data[ko:ko + kl], data[vo:vo + vl]))
+    return out
+
+
+def write_mo(entries):
+    entries = sorted(entries)
+    n = len(entries)
+    pos = 28 + 16 * n
+    ktab, vtab, blob = [], [], b""
+    for k, _ in entries:
+        ktab.append((len(k), pos + len(blob)))
+        blob += k + b"\0"
+    for _, v in entries:
+        vtab.append((len(v), pos + len(blob)))
+        blob += v + b"\0"
+    head = struct.pack("<7I", 0x950412DE, 0, n, 28, 28 + 8 * n, 0, pos)
+    return head + b"".join(struct.pack("<2I", *x) for x in ktab + vtab) + blob
+
+
+def build_mo_patch(d, m):
+    """Podmienia teksty (msgstr == klucz z 'zamiany') w plikach .mo z mods/<id>/zrodlo_mo/."""
+    srcs = sorted((d / "zrodlo_mo").glob("*.mo"))
+    if not srcs:
+        print(f"OSTRZEŻENIE: {d.name} – brak plików .mo w zrodlo_mo/, pomijam")
+        return False
+    repl = {k.encode("utf-8"): v.encode("utf-8") for k, v in m.get("zamiany", {}).items()}
+    found, out_dir = set(), BUILD / "mods" / d.name / "text" / "lc_messages"
+    shutil.rmtree(BUILD / "mods" / d.name, ignore_errors=True)
+    for f in srcs:
+        entries, changed = read_mo(f.read_bytes()), False
+        for i, (k, v) in enumerate(entries):
+            if v in repl:
+                entries[i] = (k, repl[v])
+                found.add(v)
+                changed = True
+        if changed:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / f.name).write_bytes(write_mo(entries))
+    for k in repl:
+        print(f"  {d.name}: '{k.decode()}' -> " + ("OK" if k in found else "NIE ZNALEZIONO w .mo"))
+    if not found:
+        print(f"OSTRZEŻENIE: {d.name} – nic nie podmieniono, pomijam")
+        return False
+    return True
+
+
 def load_mods():
     mods = []
     for d in sorted(p for p in MODS.iterdir() if p.is_dir()):
@@ -59,9 +113,15 @@ def load_mods():
         if m.get("zgoda_autora") is not True:
             print(f"OSTRZEŻENIE: {d.name} – brak zgody autora na dystrybucję, pomijam")
             continue
-        if not any(p.is_file() and p.name != "mod.json" for p in d.rglob("*")):
+        if m.get("typ") == "mo_patch":
+            if not build_mo_patch(d, m):
+                continue
+            m["src"] = f"..\\build\\mods\\{d.name}"
+        elif not any(p.is_file() and p.name != "mod.json" for p in d.rglob("*")):
             print(f"OSTRZEŻENIE: {d.name} – brak plików moda, pomijam")
             continue
+        else:
+            m["src"] = f"..\\mods\\{d.name}"
         m["id"] = slug(d.name)
         m["dir"] = d.name
         mods.append(m)
@@ -111,7 +171,7 @@ def generate(cfg, mods):
             comps.append(f'Name: "{name}"; Description: "{iss(m["nazwa"])}"; Types: {" ".join(types)}{flags}')
             dest = "{app}\\" + m["target"] + "\\{code:GameVer}"
             files.append(
-                f'Source: "..\\mods\\{m["dir"]}\\*"; Excludes: "mod.json"; DestDir: "{dest}"; '
+                f'Source: "{m["src"]}\\*"; Excludes: "mod.json"; DestDir: "{dest}"; '
                 f'Components: {name}; Flags: ignoreversion recursesubdirs createallsubdirs'
             )
             desc.append((m["nazwa"], f'{m["opis"]}  (Autor: {m["autor"]})'))

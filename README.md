@@ -7,7 +7,7 @@
 4. Wybierz preset (Pełna / Minimalna / Własna) albo zaznacz mody ręcznie. Opis moda pojawia się pod listą po kliknięciu.
 5. Przy kolejnej instalacji wybór jest zapamiętany, a stare pliki paczki usuwane automatycznie.
 
-Odinstalowanie: Ustawienia Windows → Aplikacje → „CurdebronModpack (WoT)”. Instalator nic nie pobiera i nie wysyła.
+Zmiana modów: wpisz w wyszukiwarce Windows „WoT modpack by Curdebron”. Odinstalowanie: „Odinstaluj WoT modpack by Curdebron” albo Ustawienia → Aplikacje. Opcja „Wyczyść cache gry” usuwa cache z %APPDATA%\Wargaming.net\WorldOfTanks (ustawienia zostają). Instalator nic nie pobiera i nie wysyła.
 
 ## Dla mnie
 
@@ -36,7 +36,11 @@ Python 3.8+ i [Inno Setup 6](https://jrsoftware.org/isdl.php). Build: `python bu
 - Bez `"zgoda_autora": true` mod jest pomijany z ostrzeżeniem. Dodawaj tylko mody zgodne z fair play Wargamingu.
 3. `python build.py`. CREDITS.txt generuje się sam.
 
+### Mod „Własne nazwy czołgów” (`mods/nazwy_czolgow`)
+Nazwy są w `zamiany` w mod.json. build.py podmienia je w plikach `.mo` z `mods/nazwy_czolgow/zrodlo_mo/` (skopiuj tam `*_vehicles.mo` z `<gra>\res\text\lc_messages\`). Pliki są w języku Twojego klienta, więc znajomi z innym językiem klienta dostaną nazwy w Twoim języku. Po patchu skopiuj świeże .mo.
+
 ### Aktualizacja po patchu
+1. Skopiuj świeże `*_vehicles.mo` do `mods/nazwy_czolgow/zrodlo_mo/`.
 1. Sprawdź, które mody mają nowe wersje (strony autorów), i podmień ich pliki w `mods\<id>\`.
 2. W `version.txt` ustaw `game=` na nową wersję i podbij `v=`.
 3. `python build.py` i rozdaj nowy .exe. Instalator sam znajdzie nowy folder wersji (z `paths.xml` gry).
