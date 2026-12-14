@@ -34,7 +34,7 @@ pl.SelectDirLabel3=Wskaż główny folder World of Tanks (ten z plikiem WorldOfT
 
 [Tasks]
 Name: "clearcache"; Description: "Wyczyść cache gry (reset po zmianie modów, ustawienia gry zostają)"; Flags: unchecked
-Name: "cleanall"; Description: "Wyczyść WSZYSTKIE mody (także spoza tej paczki) z mods\<wersja> i res_mods\<wersja>"; Flags: unchecked
+Name: "cleanall"; Description: "Wyczyść WSZYSTKIE mody z mods\<wersja> i res_mods\<wersja> (UWAGA: usuwa też mody Aslaina)"; Flags: unchecked
 
 [Files]
 ; kopia instalatora = „Zmień mody” z Menu Start (nie kopiujemy, gdy uruchomiono właśnie tę kopię)
@@ -203,6 +203,39 @@ begin
     Exec(Uninst, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
+function HasPrefixFile(const Dir, Prefix: String; Depth: Integer): Boolean;
+var F: TFindRec;
+begin
+  Result := False;
+  if FindFirst(Dir + '*', F) then
+  try
+    repeat
+      if F.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
+      begin
+        if (Depth > 0) and (F.Name <> '.') and (F.Name <> '..') and
+           HasPrefixFile(Dir + F.Name + '\', Prefix, Depth - 1) then
+        begin
+          Result := True;
+          Exit;
+        end;
+      end
+      else if Pos(Lowercase(Prefix), Lowercase(F.Name)) = 1 then
+      begin
+        Result := True;
+        Exit;
+      end;
+    until not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
+{ True = w grze nie ma jeszcze moda o tym prefiksie (np. z Aslaina), więc instalujemy nasz. }
+function NotPresent(Target, Prefix: String): Boolean;
+begin
+  Result := not HasPrefixFile(ExpandConstant('{app}\') + Target + '\' + GameVer('') + '\', Prefix, 2);
+end;
+
 function NotRunningCopy: Boolean;
 begin
   Result := CompareText(ExpandConstant('{srcexe}'), ExpandConstant('{app}\{#PackName}\Zmien_mody.exe')) <> 0;
@@ -236,6 +269,9 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if (CurStep = ssInstall) and WizardIsTaskSelected('cleanall') and not WizardSilent then
+    if MsgBox('Usunąć WSZYSTKIE mody z folderów mods i res_mods, także te z Aslaina?', mbConfirmation, MB_YESNO) = IDNO then
+      WizardSelectTasks('!cleanall');
   if (CurStep = ssInstall) and WizardIsTaskSelected('clearcache') then ClearGameCache;
   if (CurStep = ssInstall) and WizardIsTaskSelected('cleanall') then
   begin
