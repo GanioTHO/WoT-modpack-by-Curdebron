@@ -108,7 +108,11 @@ def build_wotmod(d, m):
     for k, v in m.get("zamiany", {}).items():
         pairs.append(f"{k}={v}")
     defaults = work / "res/scripts/client/gui/mods/curdebron_defaults.py"
-    defaults.write_text("# -*- coding: utf-8 -*-\nNAMES = u" + repr("; ".join(pairs)) + "\n", encoding="utf-8")
+    import hashlib
+    joined = "; ".join(pairs)
+    ver = hashlib.md5(joined.encode("utf-8")).hexdigest()[:6]
+    defaults.write_text("# -*- coding: utf-8 -*-\nNAMES = u" + repr(joined) + "\nNAMES_VER = '" + ver + "'\n",
+                        encoding="utf-8")
     py2 = os.environ.get("PY2")
     for py in list(work.rglob("*.py")):
         py_compile.compile(str(py), doraise=True)  # test składni (Python 3)
