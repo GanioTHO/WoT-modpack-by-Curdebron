@@ -148,6 +148,10 @@ def _afterExit(src, dst):
 
 
 def _remove(path):
+    try:
+        os.remove(path + '.md5')
+    except Exception:
+        pass
     if not os.path.exists(path):
         return
     try:
@@ -180,11 +184,25 @@ def generate(enabled):
         _remove(path)
         return False
     data = text.encode('utf-8')
-    if _mounted(path) == data:
+    # gra blokuje zamontowany plik (nie da się go czytać), więc porównujemy z sumą zapisaną obok
+    import hashlib
+    digest = hashlib.md5(data).hexdigest()
+    stamp = path + '.md5'
+    try:
+        with open(stamp, 'rb') as f:
+            written = f.read().strip().decode('ascii')
+    except Exception:
+        written = None
+    if os.path.exists(path) and (written == digest or _mounted(path) == data):
         active[0] = True
         LOG.info('rows: patched bundle active (1-%d rows)', MAX_ROWS)
         return True
     _write(path, data)
+    try:
+        with open(stamp, 'wb') as f:
+            f.write(digest.encode('ascii'))
+    except Exception:
+        LOG.exception('rows: stamp')
     restartNeeded[0] = True
     LOG.info('rows: patched bundle written, works after the next game start')
     return False

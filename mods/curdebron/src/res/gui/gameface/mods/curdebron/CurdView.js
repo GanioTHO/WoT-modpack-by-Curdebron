@@ -25,20 +25,24 @@ function markNames(root) {
 
 // Mniejsza karuzela: skalujemy cały pasek karuzeli od lewego dolnego rogu i poszerzamy go o 1/skala,
 // więc mieszczą się kolejne kolumny kafelków, a ikony skalują się razem z kafelkami.
+let carEl = null;
 function applyCarousel() {
-    const els = document.querySelectorAll('[class*="Page_carousel_"]');
-    for (let i = 0; i < els.length; i++) {
-        const el = els[i], st = el.style;
-        if (carScale > 0 && carScale < 100) {
-            const k = carScale / 100;
-            st.transformOrigin = "left bottom";
-            st.transform = "scale(" + k + ")";
-            st.width = (100 / k) + "%";
-            el.dataset.curdScaled = "1";
-        } else if (el.dataset.curdScaled) {
-            st.transform = ""; st.width = ""; st.transformOrigin = "";
-            delete el.dataset.curdScaled;
-        }
+    if (!carEl || !carEl.isConnected) {
+        if (!(carScale > 0 && carScale < 100)) return;
+        carEl = document.querySelector('[class*="Page_carousel_"]');
+        if (!carEl) return;
+        carEl.dataset.curdScale = "";
+    }
+    const el = carEl, st = el.style, want = String(carScale);
+    if (el.dataset.curdScale === want) return;
+    el.dataset.curdScale = want;
+    if (carScale > 0 && carScale < 100) {
+        const k = carScale / 100;
+        st.transformOrigin = "left bottom";
+        st.transform = "scale(" + k + ")";
+        st.width = (100 / k) + "%";
+    } else {
+        st.transform = ""; st.width = ""; st.transformOrigin = "";
     }
 }
 
@@ -70,15 +74,43 @@ function applySort(order) {
     if (tick) { try { tick.set(tick.get() + 1); } catch (e) {} }
 }
 
-function schedule() {
+// Tylko nowe węzły z mutacji, nie cały dokument (karuzela przy przewijaniu podmienia kafelki bez przerwy).
+let queue = [];
+let full = true;
+function schedule(records) {
+    if (records && !full) {
+        for (let i = 0; i < records.length; i++) {
+            const r = records[i];
+            if (r.type === "characterData") { if (r.target.parentElement) queue.push(r.target.parentElement); continue; }
+            const added = r.addedNodes;
+            for (let j = 0; j < added.length; j++) {
+                const n = added[j];
+                if (n.nodeType === 1) queue.push(n);
+                else if (n.parentElement) queue.push(n.parentElement);
+            }
+        }
+    } else {
+        full = true;
+    }
     if (pending) return;
     pending = true;
     requestAnimationFrame(() => {
         pending = false;
         if (!alive()) return;
         applyCarousel();
-        if (on) markNames(document.body);
+        if (on) {
+            if (full) markNames(document.body);
+            else for (let i = 0; i < queue.length; i++) { markOne(queue[i]); markNames(queue[i]); }
+        }
+        queue = [];
+        full = false;
     });
+}
+
+function markOne(el) {
+    if (!el || el.childElementCount !== 0 || !el.classList) return;
+    const t = (el.textContent || "").trim();
+    if (t && names.has(t)) el.classList.add("curd-comic-name");
 }
 
 function onUpdate() {
@@ -92,7 +124,7 @@ function onUpdate() {
         lastNames = m.namesJson;
         try { names = new Set(JSON.parse(m.namesJson || "[]")); } catch (e) { names = new Set(); }
     }
-    schedule();
+    schedule(null);
 }
 
 engine.whenReady.then(() => {
