@@ -33,16 +33,22 @@ function applyCarousel() {
         if (!carEl) return;
         carEl.dataset.curdScale = "";
     }
-    const el = carEl, st = el.style, want = String(carScale);
+    const el = carEl, st = el.style;
+    const scaled = carScale > 0 && carScale < 100;
+    const k = scaled ? carScale / 100 : 1;
+    // transform nie zmienia miejsca w układzie: ujemny margines oddaje elementom nad karuzelą
+    // wolne miejsce, więc pasek załogi/wyposażenia siada tuż nad faktycznie widoczną karuzelą
+    const h = el.offsetHeight || 0;
+    const want = carScale + ":" + h;
     if (el.dataset.curdScale === want) return;
     el.dataset.curdScale = want;
-    if (carScale > 0 && carScale < 100) {
-        const k = carScale / 100;
+    if (scaled) {
         st.transformOrigin = "left bottom";
         st.transform = "scale(" + k + ")";
         st.width = (100 / k) + "%";
+        st.marginTop = (-Math.round(h * (1 - k))) + "px";
     } else {
-        st.transform = ""; st.width = ""; st.transformOrigin = "";
+        st.transform = ""; st.width = ""; st.transformOrigin = ""; st.marginTop = "";
     }
 }
 
