@@ -1,7 +1,7 @@
 {
   "nazwa": "Curdebron: nazwy czołgów + Comic Sans",
   "opis": "Własna pozycja w menu modów w garażu. Zamiana nazw czołgów (garaż i bitwa) oraz Comic Sans dla nazw w garażu, włączane na żywo bez restartu gry.",
-  "kategoria": "Interfejs",
+  "kategoria": "Curdebron",
   "autor": "Curdebron",
   "zrodlo": "https://github.com/GanioTHO/WoT-modpack-by-Curdebron",
   "zgoda_autora": true,
@@ -15,11 +15,32 @@
     "net.openwg.gameface_",
     "izeberg.modssettingsapi_"
   ],
-  "z_systemu": [
-    [
-      "{fonts}\\comic.ttf",
-      "res_mods",
-      "gui\\gameface\\mods\\curdebron"
-    ]
+  "funkcje_plik": "mods\\configs\\curdebron\\features.json",
+  "podkomponenty": [
+    {
+      "id": "names",
+      "nazwa": "Własne nazwy czołgów",
+      "opis": "Zamienia nazwy czołgów w garażu i w bitwie. Lista do edycji w menu modów, zmiany na żywo.",
+      "domyslny": true
+    },
+    {
+      "id": "comic",
+      "nazwa": "Comic Sans dla nazw czołgów (garaż)",
+      "opis": "Nazwy czołgów w ekranach Gameface (garaż, podgląd, tooltipy) Comic Sansem. Font kopiowany z Twojego Windowsa.",
+      "domyslny": true,
+      "z_systemu": [
+        [
+          "{fonts}\\comic.ttf",
+          "res_mods",
+          "gui\\gameface\\mods\\curdebron"
+        ]
+      ]
+    },
+    {
+      "id": "comic_battle",
+      "nazwa": "Comic Sans w bitwie (cały interfejs Flash)",
+      "opis": "Zmienia font całego interfejsu Flash (bitwa i starsze ekrany) na systemowy Comic Sans. Działa po restarcie gry.",
+      "domyslny": false
+    }
   ]
 }

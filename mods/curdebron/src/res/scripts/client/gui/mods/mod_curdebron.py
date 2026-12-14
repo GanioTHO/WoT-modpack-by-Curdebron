@@ -36,7 +36,23 @@ def _groupLines(text):
     return [u' | '.join(groups[n]) + u' = ' + n for n in order]
 
 
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': False}
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True}
+# funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
+features = {'names': True, 'comic': True, 'comic_battle': True}
+
+
+def _loadFeatures():
+    import os
+    try:
+        with open(os.path.join(os.getcwd(), 'mods', 'configs', 'curdebron', 'features.json'), 'rb') as f:
+            data = json.loads(f.read().decode('utf-8'))
+        for key in features:
+            features[key] = bool(data.get(key, False))
+    except Exception:
+        LOG.info('features.json missing, all features on')
+    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle')):
+        if not features[key]:
+            state[flag] = False
 _names = {}
 _origProps = {}
 _views = {}
@@ -337,20 +353,25 @@ def _settingsApi():
 
 
 def _template():
-    return {
-        'modDisplayName': u'WoT modpack by Curdebron',
-        'enabled': True,
-        'column1': [
+    col1, col2 = [], []
+    if features['names']:
+        col1 = [
             {'type': 'CheckBox', 'text': u'Własne nazwy czołgów', 'value': state['names_on'], 'varName': 'names_on'},
             {'type': 'Label', 'text': u'Jedna zamiana na linię: stara | inna stara = nowa. Puste pola na nowe zamiany są na dole.'},
             {'type': 'Label', 'text': u'Nazwy odświeżają się po ponownym otwarciu ekranu (np. zmiana czołgu, bitwa).'},
         ] + [{'type': 'TextInput', 'text': u'', 'value': line, 'varName': NAMES_KEY + str(i), 'width': 420}
-             for i, line in enumerate(state['lines'])],
-        'column2': [
-            {'type': 'CheckBox', 'text': u'Comic Sans dla nazw czołgów (garaż, na żywo)', 'value': state['comic'], 'varName': 'comic'},
-            {'type': 'CheckBox', 'text': u'Comic Sans w bitwie (cały interfejs Flash, po restarcie gry)',
-             'value': state['comic_battle'], 'varName': 'comic_battle'},
-        ],
+             for i, line in enumerate(state['lines'])]
+    if features['comic']:
+        col2.append({'type': 'CheckBox', 'text': u'Comic Sans dla nazw czołgów (garaż, na żywo)',
+                     'value': state['comic'], 'varName': 'comic'})
+    if features['comic_battle']:
+        col2.append({'type': 'CheckBox', 'text': u'Comic Sans w bitwie (cały interfejs Flash, po restarcie gry)',
+                     'value': state['comic_battle'], 'varName': 'comic_battle'})
+    return {
+        'modDisplayName': u'WoT modpack by Curdebron',
+        'enabled': True,
+        'column1': col1,
+        'column2': col2,
     }
 
 
@@ -364,8 +385,8 @@ def _apply():
 def _onSettingsChanged(linkage, newSettings):
     if linkage != LINKAGE or not isinstance(newSettings, dict):
         return
-    for key in ('names_on', 'comic', 'comic_battle'):
-        if key in newSettings:
+    for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle')):
+        if key in newSettings and features[feat]:
             state[key] = newSettings[key]
     state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]
     _apply()
@@ -390,10 +411,14 @@ def _step(name, func):
 
 
 def init():
+    _loadFeatures()
     state['lines'] = _groupLines(DEFAULT_NAMES) + [u''] * EXTRA_LINES
     _apply()
-    _step('names', _hookNames)
-    _step('views', _hookViews)
+    _step('flash font', _applyFlashFont)
+    if features['names']:
+        _step('names', _hookNames)
+    if features['comic']:
+        _step('views', _hookViews)
     _step('menu', _registerMenu)
     LOG.info('Curdebron init OK')
 

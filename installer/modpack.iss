@@ -276,6 +276,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssPostInstall then WriteModFeatures;
   { Carousel Refined usunięty z paczki: sprzątnij jego wygenerowany plik, jeśli samego moda już nie ma }
   if (CurStep = ssInstall) and not NotPresent('mods', 'davidex.carousel_bundles') and NotPresent('mods', 'davidex.carousel_refined_') then
     DeleteFile(ExpandConstant('{app}\mods\') + GameVer('') + '\davidex.carousel_bundles.wotmod');
