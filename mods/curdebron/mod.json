@@ -113,6 +113,12 @@
       "domyslny": true
     },
     {
+      "id": "alerts",
+      "nazwa": "Karuzela bez komunikatów o załodze i amunicji",
+      "opis": "Ukrywa na kafelkach „Załoga niekompletna” i „Brak amunicji”, kafelek wygląda jak zwykły. Włączane w menu modów, na żywo.",
+      "domyslny": true
+    },
+    {
       "id": "comic_battle",
       "nazwa": "Comic Sans w drzewku technologicznym i bitwie (cały Flash)",
       "opis": "Zmienia font całego interfejsu Flash (drzewko technologiczne, bitwa i starsze ekrany) na systemowy Comic Sans. Działa po restarcie gry.",

@@ -146,7 +146,9 @@ function applySort(order) {
         return 0;
     } : null;
     const tick = window.__curdSortTick;
-    if (tick) { try { tick.set(tick.get() + 1); } catch (e) {} }
+    let ok = "no tick";
+    if (tick) { try { tick.set(tick.get() + 1); ok = "tick"; } catch (e) { ok = "tick error " + e; } }
+    console.log("[Curdebron] sort '" + order + "' (" + ok + ")");
 }
 
 // Tylko nowe węzły z mutacji, nie cały dokument (karuzela przy przewijaniu podmienia kafelki bez przerwy).
@@ -207,7 +209,14 @@ function onUpdate() {
 engine.whenReady.then(() => {
     model.onUpdate(onUpdate);
     model.subscribe();
-    onUpdate();
+    // model bywa gotowy dopiero po kilku klatkach
+    let tries = 0;
+    const wait = () => {
+        if (!alive()) return;
+        if (model.model && model.model.sortOrder !== undefined) onUpdate();
+        else if (++tries < 300) requestAnimationFrame(wait);
+    };
+    wait();
     try {
         new window.MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
