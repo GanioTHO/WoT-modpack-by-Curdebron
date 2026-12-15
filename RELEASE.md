@@ -1,0 +1,12 @@
+## WoT modpack by Curdebron – v1 (WoT 2.4.2.1)
+
+Pobierz `.exe` poniżej, uruchom i wybierz mody. Instalator sam znajduje folder gry i działa obok Aslaina.
+
+**W paczce (moduł Curdebron, ustawienia w menu modów w grze):**
+- Własne nazwy czołgów (edytowalna lista, na żywo)
+- Comic Sans dla nazw czołgów w garażu / drzewku i bitwie (opcjonalnie)
+- Karuzela: 1–6 rzędów, skala kafelków 30–100%, własne sortowanie, złote nazwy premium i białe drzewkowe
+- Ukrywanie „Załoga niekompletna” / brak amunicji na kafelkach
+
+Po pierwszej instalacji i po każdym patchu gry rzędy karuzeli działają od drugiego startu gry.
+Zmiana modów lub odinstalowanie: wpisz w Windows „WoT modpack by Curdebron”.

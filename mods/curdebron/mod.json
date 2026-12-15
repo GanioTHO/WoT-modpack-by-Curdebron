@@ -53,17 +53,10 @@
       "nazwa": "Comic Sans w drzewku technologicznym i bitwie (cały Flash)",
       "opis": "Zmienia font całego interfejsu Flash (drzewko technologiczne, bitwa i starsze ekrany) na systemowy Comic Sans. Działa po restarcie gry.",
       "domyslny": false
-    },
-    {
-      "id": "session",
-      "nazwa": "Panel statystyk sesji (garaż)",
-      "opis": "Panel w garażu z WN8, zwycięstwami i obrażeniami z bieżącej sesji bitew losowych. Liczony lokalnie z wyników bitew, bez internetu.",
-      "domyslny": true
     }
   ],
   "usun_przy_odinstalowaniu": [
     "curdebron.carousel.wotmod",
     "curdebron.carousel.wotmod.md5"
-  ],
-  "wn8_url": "https://static.modxvm.com/wn8-data-exp/json/wn8exp.json"
+  ]
 }

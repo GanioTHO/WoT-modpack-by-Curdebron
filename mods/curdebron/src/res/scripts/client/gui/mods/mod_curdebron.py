@@ -36,9 +36,9 @@ def _groupLines(text):
     return [u' | '.join(groups[n]) + u' = ' + n for n in order]
 
 
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'sort_on': True, 'name_colors': True, 'alerts_off': True, 'sort1': 1, 'sort2': 4, 'sort3': 2, 'session': True}
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'sort_on': True, 'name_colors': True, 'alerts_off': True, 'sort1': 1, 'sort2': 4, 'sort3': 2}
 # funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
-features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True, 'alerts': True, 'session': True}
+features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True, 'alerts': True}
 
 
 def _loadFeatures():
@@ -50,7 +50,7 @@ def _loadFeatures():
             features[key] = bool(data.get(key, False))
     except Exception:
         LOG.info('features.json missing, all features on')
-    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle'), ('carousel', 'car_on'), ('alerts', 'alerts_off'), ('session', 'session')):
+    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle'), ('carousel', 'car_on'), ('alerts', 'alerts_off')):
         if not features[key]:
             state[flag] = False
 _names = {}
@@ -165,7 +165,7 @@ def _makeView(parent):
 
     class CurdViewModel(ViewModel):
         def __init__(self):
-            super(CurdViewModel, self).__init__(properties=6, commands=0)
+            super(CurdViewModel, self).__init__(properties=5, commands=0)
 
         def _initialize(self):
             super(CurdViewModel, self)._initialize()
@@ -173,7 +173,6 @@ def _makeView(parent):
             self._addStringProperty('namesJson', '[]')
             self._addNumberProperty('carScale', _carScale())
             self._addStringProperty('sortOrder', _sortOrder())
-            self._addStringProperty('sessJson', '')
             self._addBoolProperty('nameColors', _nameColors())
             gf_mod_inject(self, ALIAS, styles=[BASE + 'CurdView.css'], modules=[BASE + 'CurdView.js'])
 
@@ -193,8 +192,7 @@ def _makeView(parent):
                     m._setString(1, _vehicleNames() if state['comic'] else '[]')
                     m._setNumber(2, _carScale())
                     m._setString(3, _sortOrder())
-                    m._setString(4, _sessJson(self._owner))
-                    m._setBool(5, _nameColors())
+                    m._setBool(4, _nameColors())
             except Exception:
                 LOG.exception('push failed')
 
@@ -230,22 +228,8 @@ def _sortOrder():
     return ','.join(keys)
 
 
-def _sessJson(owner):
-    """Panel sesji tylko w widoku garażu; '' = brak panelu."""
-    if not state['session'] or owner is None or not _isHangar(owner):
-        return ''
-    try:
-        from gui.mods import curdebron_session
-        return curdebron_session.summary()
-    except Exception:
-        LOG.exception('session summary failed')
-        return ''
 
 
-def _hookSession():
-    from gui.mods import curdebron_session
-    curdebron_session.onChange(_pushAll)
-    curdebron_session.hook()
 
 
 def _carScale():
@@ -258,20 +242,6 @@ def _carScale():
         return 0
 
 
-def _isHangar(view):
-    try:
-        from gui.impl.gen import R
-        ids = [R.views.mono.hangar.main()]
-        for pkg in ('comp7', 'comp7_light', 'frontline', 'last_stand', 'fun_random', 'battle_royale'):
-            node = getattr(R.views, pkg, None)
-            if node is not None:
-                try:
-                    ids.append(node.mono.lobby.hangar())
-                except Exception:
-                    pass
-        return view.layoutID in ids
-    except Exception:
-        return False
 
 
 def _tryInject(view):
@@ -580,9 +550,6 @@ def _template():
     if features['comic_battle']:
         col2.append({'type': 'CheckBox', 'text': u'Comic Sans w drzewku technologicznym i bitwie (cały Flash, po restarcie gry)',
                      'value': state['comic_battle'], 'varName': 'comic_battle'})
-    if features['session']:
-        col2.append({'type': 'CheckBox', 'text': u'Panel statystyk sesji w garażu (liczony lokalnie, bez internetu)',
-                     'value': state['session'], 'varName': 'session'})
     return {
         'modDisplayName': u'WoT modpack by Curdebron',
         'enabled': True,
@@ -603,8 +570,7 @@ def _onSettingsChanged(linkage, newSettings):
         return
     for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle'),
                       ('car_on', 'carousel'), ('car_scale', 'carousel'), ('car_rows', 'carousel'),
-                      ('sort_on', 'carousel'), ('name_colors', 'carousel'), ('alerts_off', 'alerts'), ('sort1', 'carousel'), ('sort2', 'carousel'), ('sort3', 'carousel'),
-                      ('session', 'session')):
+                      ('sort_on', 'carousel'), ('name_colors', 'carousel'), ('alerts_off', 'alerts'), ('sort1', 'carousel'), ('sort2', 'carousel'), ('sort3', 'carousel')):
         if key in newSettings and features[feat]:
             state[key] = newSettings[key]
     state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]
@@ -638,9 +604,7 @@ def init():
     _step('flash font', _applyFlashFont)
     if features['names']:
         _step('names', _hookNames)
-    if features['session']:
-        _step('session', _hookSession)
-    if features['comic'] or features['carousel'] or features['session']:
+    if features['comic'] or features['carousel']:
         _step('views', _hookViews)
     _step('rows', _hookRows)
     if features['alerts']:
@@ -651,11 +615,6 @@ def init():
 
 def fini():
     _unhookNames()
-    try:
-        from gui.mods import curdebron_session
-        curdebron_session.unhook()
-    except Exception:
-        pass
     if _hookedViewImpl[0]:
         cls, orig = _hookedViewImpl[0]
         cls._onLoaded = orig
