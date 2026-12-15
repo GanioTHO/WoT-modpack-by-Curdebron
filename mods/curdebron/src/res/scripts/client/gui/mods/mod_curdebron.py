@@ -36,9 +36,9 @@ def _groupLines(text):
     return [u' | '.join(groups[n]) + u' = ' + n for n in order]
 
 
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'sort_on': True, 'sort1': 1, 'sort2': 2, 'sort3': 4, 'session': True}
+state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'sort_on': True, 'alerts_off': True, 'sort1': 1, 'sort2': 2, 'sort3': 4, 'session': True}
 # funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
-features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True, 'session': True}
+features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True, 'alerts': True, 'session': True}
 
 
 def _loadFeatures():
@@ -50,7 +50,7 @@ def _loadFeatures():
             features[key] = bool(data.get(key, False))
     except Exception:
         LOG.info('features.json missing, all features on')
-    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle'), ('carousel', 'car_on'), ('session', 'session')):
+    for key, flag in (('names', 'names_on'), ('comic', 'comic'), ('comic_battle', 'comic_battle'), ('carousel', 'car_on'), ('alerts', 'alerts_off'), ('session', 'session')):
         if not features[key]:
             state[flag] = False
 _names = {}
@@ -481,6 +481,47 @@ def _updateProviders():
             LOG.exception('rows refresh')
 
 
+# ---------- karuzela: bez komunikatów o załodze/amunicji ----------
+_statPresenters = []
+
+
+def _hookAlerts():
+    import weakref
+    from gui.impl.lobby.hangar.presenters.vehicle_statistics_presenter import VehiclesStatisticsPresenter as P
+    from gui.shared.gui_items.Vehicle import Vehicle
+    hidden = (Vehicle.VEHICLE_STATE.CREW_NOT_FULL, Vehicle.VEHICLE_STATE.AMMO_NOT_FULL,
+              Vehicle.VEHICLE_STATE.AMMO_NOT_FULL_EVENTS)
+    name = '_VehiclesStatisticsPresenter__getVehicleStatus'
+    orig = getattr(P, name)
+
+    def status(vehicle):
+        vState, vLvl = orig(vehicle)
+        if state['alerts_off'] and vState in hidden:
+            return Vehicle.VEHICLE_STATE.UNDAMAGED, Vehicle.VEHICLE_STATE_LEVEL.INFO
+        return vState, vLvl
+
+    setattr(P, name, staticmethod(status))
+    origLoading = P._onLoading
+
+    def _onLoading(self, *args, **kwargs):
+        _statPresenters.append(weakref.ref(self))
+        return origLoading(self, *args, **kwargs)
+
+    P._onLoading = _onLoading
+
+
+def _refreshAlerts():
+    for ref in list(_statPresenters):
+        p = ref()
+        if p is None:
+            _statPresenters.remove(ref)
+            continue
+        try:
+            getattr(p, '_VehiclesStatisticsPresenter__fillVehicles')()
+        except Exception:
+            LOG.exception('alerts refresh')
+
+
 # ---------- menu modów ----------
 
 def _settingsApi():
@@ -518,6 +559,9 @@ def _template():
                          'value': state[k], 'varName': k, 'width': 200})
         col2.append({'type': 'Label', 'text': u'Przycisk 1/2 w filtrach karuzeli: 1 = jeden rząd, 2 = liczba z suwaka. '
                                               u'Po pierwszej instalacji i po patchu gry rzędy działają od następnego startu.'})
+    if features['alerts']:
+        col2.append({'type': 'CheckBox', 'text': u'Ukryj „Załoga niekompletna” i brak amunicji na kafelkach (na żywo)',
+                     'value': state['alerts_off'], 'varName': 'alerts_off'})
     if features['comic_battle']:
         col2.append({'type': 'CheckBox', 'text': u'Comic Sans w drzewku technologicznym i bitwie (cały Flash, po restarcie gry)',
                      'value': state['comic_battle'], 'varName': 'comic_battle'})
@@ -544,7 +588,7 @@ def _onSettingsChanged(linkage, newSettings):
         return
     for key, feat in (('names_on', 'names'), ('comic', 'comic'), ('comic_battle', 'comic_battle'),
                       ('car_on', 'carousel'), ('car_scale', 'carousel'), ('car_rows', 'carousel'),
-                      ('sort_on', 'carousel'), ('sort1', 'carousel'), ('sort2', 'carousel'), ('sort3', 'carousel'),
+                      ('sort_on', 'carousel'), ('alerts_off', 'alerts'), ('sort1', 'carousel'), ('sort2', 'carousel'), ('sort3', 'carousel'),
                       ('session', 'session')):
         if key in newSettings and features[feat]:
             state[key] = newSettings[key]
@@ -552,6 +596,7 @@ def _onSettingsChanged(linkage, newSettings):
     _apply()
     _step('flash font', _applyFlashFont)
     _step('rows update', _updateProviders)
+    _step('alerts refresh', _refreshAlerts)
 
 
 def _registerMenu():
@@ -583,6 +628,8 @@ def init():
     if features['comic'] or features['carousel'] or features['session']:
         _step('views', _hookViews)
     _step('rows', _hookRows)
+    if features['alerts']:
+        _step('alerts', _hookAlerts)
     _step('menu', _registerMenu)
     LOG.info('Curdebron init OK')
 
