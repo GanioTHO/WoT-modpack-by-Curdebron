@@ -3,14 +3,12 @@
     font-family: "CurdComic";
     src: url("coui://gui/gameface/mods/curdebron/comic.ttf");
 }
-.curd-comic [class*="Vehicle_name_"],
-.curd-comic [class*="ehicleName"],
-.curd-comic [class*="ankName"],
-.curd-comic [class*="TankInfo_text_"],
-.curd-comic [class*="VehicleTitle_name"],
+/* klasy curd-* nadaje CurdView.js (selektory [class*=...] na całym dokumencie spowalniały przewijanie karuzeli) */
 .curd-comic .curd-comic-name {
     font-family: "CurdComic", "Comic Sans MS" !important;
 }
+.curd-colors .curd-car-name { color: #FFFFFF !important; font-weight: bold !important; text-shadow: 0 0 3px #000000, 0 0 2px #000000; }
+.curd-colors .curd-car-prem { color: #FFC83D !important; font-weight: bold !important; text-shadow: 0 0 3px #000000, 0 0 2px #000000; }
 
 /* Panel statystyk sesji (garaż), styl jak partscore.dev: granat, grube ramki, twardy cień. */
 @font-face { font-family: "CurdHead"; src: url("coui://gui/gameface/mods/curdebron/sg700.ttf"); font-weight: 700; }

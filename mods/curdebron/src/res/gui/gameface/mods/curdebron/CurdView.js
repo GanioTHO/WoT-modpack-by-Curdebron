@@ -81,15 +81,31 @@ function renderSession(json) {
 
 function alive() { return window.__curdRun === RUN; }
 
-function markNames(root) {
-    if (!on || names.size === 0 || !root || !root.querySelectorAll) return;
-    const els = root.querySelectorAll("div, span, p");
-    for (let i = 0; i < els.length; i++) {
-        const el = els[i];
-        if (el.childElementCount !== 0) continue;
-        const t = (el.textContent || "").trim();
-        if (t && names.has(t)) el.classList.add("curd-comic-name");
+function log(msg) { try { console.error("[Curdebron] " + msg); } catch (e) {} }
+
+// klasy gry z nazwami czołgów (nazwa klasy + hash zmienia się z patchami, więc porównujemy początek)
+const NAME_CLASSES = ["Vehicle_name_", "VehicleName", "vehicleName", "TankName", "tankName", "TankInfo_text_", "VehicleTitle_name"];
+function markOne(el) {
+    if (!el || !el.classList) return;
+    const cls = typeof el.className === "string" ? el.className : "";
+    if (cls.indexOf("Information_text_") >= 0 && cls.indexOf("Information_text__level") < 0) {
+        el.classList.add("curd-comic-name");
+        el.classList.add(cls.indexOf("Information_text__premium") >= 0 ? "curd-car-prem" : "curd-car-name");
+        el.classList.remove(cls.indexOf("Information_text__premium") >= 0 ? "curd-car-name" : "curd-car-prem");
+        return;
     }
+    for (let i = 0; i < NAME_CLASSES.length; i++) {
+        if (cls.indexOf(NAME_CLASSES[i]) >= 0) { el.classList.add("curd-comic-name"); return; }
+    }
+    if (el.childElementCount !== 0) return;
+    const t = (el.textContent || "").trim();
+    if (t && names.has(t)) el.classList.add("curd-comic-name");
+}
+
+function markNames(root) {
+    if (!root || !root.querySelectorAll) return;
+    const els = root.querySelectorAll("div, span, p");
+    for (let i = 0; i < els.length; i++) markOne(els[i]);
 }
 
 // Mniejsza karuzela: skalujemy cały pasek karuzeli od lewego dolnego rogu i poszerzamy go o 1/skala,
@@ -148,7 +164,7 @@ function applySort(order) {
     const tick = window.__curdSortTick;
     let ok = "no tick";
     if (tick) { try { tick.set(tick.get() + 1); ok = "tick"; } catch (e) { ok = "tick error " + e; } }
-    console.log("[Curdebron] sort '" + order + "' (" + ok + ")");
+    log("sort '" + order + "' (" + ok + ")");
 }
 
 // Tylko nowe węzły z mutacji, nie cały dokument (karuzela przy przewijaniu podmienia kafelki bez przerwy).
@@ -174,8 +190,8 @@ function schedule(records) {
     requestAnimationFrame(() => {
         pending = false;
         if (!alive()) return;
-        applyCarousel();
-        if (on) {
+        if (!carEl || !carEl.isConnected) applyCarousel();
+        {
             if (full) markNames(document.body);
             else for (let i = 0; i < queue.length; i++) { markOne(queue[i]); markNames(queue[i]); }
         }
@@ -184,16 +200,12 @@ function schedule(records) {
     });
 }
 
-function markOne(el) {
-    if (!el || el.childElementCount !== 0 || !el.classList) return;
-    const t = (el.textContent || "").trim();
-    if (t && names.has(t)) el.classList.add("curd-comic-name");
-}
 
 function onUpdate() {
     const m = model.model;
     if (!m || !alive()) return;
     on = !!m.comic;
+    document.documentElement.classList.toggle("curd-colors", !!m.nameColors);
     carScale = Number(m.carScale) || 0;
     applySort(m.sortOrder || "");
     const sess = m.sessJson || "";
@@ -204,6 +216,7 @@ function onUpdate() {
         try { names = new Set(JSON.parse(m.namesJson || "[]")); } catch (e) { names = new Set(); }
     }
     schedule(null);
+    applyCarousel();
 }
 
 engine.whenReady.then(() => {
@@ -217,6 +230,8 @@ engine.whenReady.then(() => {
         else if (++tries < 300) requestAnimationFrame(wait);
     };
     wait();
+    log("CurdView.js ready");
+    setInterval(() => { if (alive()) applyCarousel(); }, 1000);
     try {
         new window.MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
