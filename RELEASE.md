@@ -1,4 +1,4 @@
-## WoT modpack by Curdebron – v3 (WoT 2.4.2.1)
+## WoT modpack by Curdebron – v1.0.0 (WoT 2.4.2.1)
 
 Pobierz `.exe` poniżej, uruchom i wybierz mody. Instalator sam znajduje folder gry i działa obok Aslaina.
 
