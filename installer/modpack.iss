@@ -184,7 +184,8 @@ begin
       Result := False;
       Exit;
     end;
-    if GameVersion <> '{#GameVerBuild}' then
+    { porównujemy tylko X.Y.Z: mikropatche zmieniają ostatni numer folderu/kompilacji }
+    if Pos('{#GameVerBuild}', GameVersion) <> 1 then
       MsgBox('Wykryta wersja gry: ' + GameVersion + #13#10 + 'Paczka była przygotowana dla: {#GameVerBuild}.' + #13#10 +
         'Mody mogą nie działać po patchu.', mbInformation, MB_OK);
   end;
