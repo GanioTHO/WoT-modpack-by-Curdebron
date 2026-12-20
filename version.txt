@@ -1,4 +1,4 @@
 # Jedyne miejsce z wersją paczki (format X.Y.Z). Po patchu WoT zmień "game" (X.Y.Z, bez numeru mikropatcha) i podbij "v".
 name=CurdebronModpack
 game=2.4.2
-v=1.0.1
+v=1.0.2
