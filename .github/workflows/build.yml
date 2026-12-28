@@ -9,17 +9,17 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Inno Setup
         shell: pwsh
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - name: Python 2.7 (kompilacja .pyc dla klienta WoT)
         shell: pwsh
         run: |
-          choco install python2 -y --no-progress
+          choco install python2 --version 2.7.18 -y --no-progress
           echo "PY2=C:\Python27\python.exe" >> $env:GITHUB_ENV
       - run: python build.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: instalator
           path: dist/*.exe
@@ -30,11 +30,22 @@ jobs:
           $g = (Get-Content version.txt | Select-String '^game=').ToString().Split('=')[1].Trim()
           echo "TAG=v$v" >> $env:GITHUB_ENV
           echo "GAME=$g" >> $env:GITHUB_ENV
-      - name: Release na GitHubie (tag z version.txt; kolejne buildy tej wersji podmieniają plik)
-        uses: softprops/action-gh-release@v2
+          # wydanie raz opublikowane się nie zmienia: nowa wersja = podbij v= w version.txt
+          gh release view "v$v" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { echo "RELEASE_EXISTS=1" >> $env:GITHUB_ENV; echo "Wydanie v$v już istnieje, pomijam." }
+          $exe = Get-ChildItem dist\*.exe | Select-Object -First 1
+          $sha = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          Copy-Item RELEASE.md release_body.md
+          Add-Content release_body.md "`n**SHA-256** ``$($exe.Name)``: ``$sha``"
+          exit 0
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Release na GitHubie (tylko nowa wersja z version.txt)
+        if: env.RELEASE_EXISTS != '1'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ env.TAG }}
           name: WoT modpack by Curdebron ${{ env.TAG }} (WoT ${{ env.GAME }})
           files: dist/*.exe
-          body_path: RELEASE.md
+          body_path: release_body.md
           make_latest: true

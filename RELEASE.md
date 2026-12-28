@@ -1,4 +1,4 @@
-## WoT modpack by Curdebron – v1.0.2 (WoT 2.4.2, w tym micropatch z 17.12)
+## WoT modpack by Curdebron – v1.0.3 (WoT 2.4.2.5556)
 
 Pobierz `.exe` poniżej, uruchom i wybierz mody. Instalator sam znajduje folder gry i działa obok Aslaina.
 
@@ -10,3 +10,5 @@ Pobierz `.exe` poniżej, uruchom i wybierz mody. Instalator sam znajduje folder 
 
 Po pierwszej instalacji i po każdym patchu gry rzędy karuzeli działają od drugiego startu gry.
 Zmiana modów lub odinstalowanie: wpisz w Windows „WoT modpack by Curdebron”.
+
+**1.0.3 – poprawki bezpieczeństwa:** walidacja wersji gry z paths.xml, poprzedni deinstalator tylko z HKLM, deinstalator i „Zmień mody” w Program Files, cichy tryb nie czyści wszystkich modów bez `/CLEANALL`, bezpieczniejsza podmiana pliku karuzeli, walidacja mod.json przy budowaniu, przypięte wersje narzędzi CI i suma SHA-256 poniżej.

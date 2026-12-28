@@ -32,6 +32,56 @@ def pas(text):  # literał Pascala
     return str(text).replace("'", "''").replace("\n", " ")
 
 
+BAD_TEXT = re.compile(r'\{#|[\r\n\x00"]')
+PATH_FIELDS = ("funkcje_plik", "usun_przy_odinstalowaniu", "wspolne", "z_systemu", "wotmod_id")
+
+
+def check_text(where, value):
+    if BAD_TEXT.search(value):
+        sys.exit(f"BŁĄD: {where} – niedozwolone znaki ({{#, cudzysłów, nowa linia)")
+
+
+def check_path(where, value, allow_const=False):
+    check_text(where, value)
+    v = value.replace("/", "\\")
+    if ".." in v.split("\\") or ":" in v or v.startswith("\\") or ";" in v or "'" in v:
+        sys.exit(f"BŁĄD: {where} – niedozwolona ścieżka: {value}")
+    if "{" in v and not (allow_const and re.fullmatch(r"\{fonts\}\\[\w.-]+", v)):
+        sys.exit(f"BŁĄD: {where} – stałe Inno niedozwolone: {value}")
+
+
+def validate_mod(name, m):
+    """mod.json trafia do .iss: odrzuca wstrzyknięcia ({#...}, nowe linie, cudzysłowy) i ścieżki poza grą."""
+    def walk(where, v):
+        if isinstance(v, str):
+            check_text(where, v)
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                walk(f"{where}[{i}]", x)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                check_text(where, str(k))
+                walk(f"{where}.{k}", x)
+    for k, v in m.items():
+        if k != "zamiany":  # zamiany idą do Pythona przez repr(), nie do .iss
+            walk(f"{name}/mod.json:{k}", v)
+    for k in ("funkcje_plik", "wotmod_id"):
+        if m.get(k):
+            check_path(f"{name}:{k}", m[k])
+    for x in m.get("usun_przy_odinstalowaniu", []) + m.get("wspolne", []):
+        check_path(f"{name}:usun/wspolne", x)
+    for src, tgt, sub in m.get("z_systemu", []):
+        check_path(f"{name}:z_systemu", src, allow_const=True)
+        if tgt not in ("mods", "res_mods"):
+            sys.exit(f"BŁĄD: {name}:z_systemu – cel musi być mods lub res_mods")
+        check_path(f"{name}:z_systemu", sub)
+    for sub in m.get("podkomponenty", []):
+        if not re.fullmatch(r"[a-z0-9_]+", str(sub.get("id", ""))):
+            sys.exit(f"BŁĄD: {name}:podkomponenty – id tylko [a-z0-9_]")
+    if m.get("kategoria") and "\\" in m["kategoria"]:
+        sys.exit(f"BŁĄD: {name}:kategoria – bez ukośników")
+
+
 def read_config():
     cfg = {}
     for line in (ROOT / "version.txt").read_text(encoding="utf-8").splitlines():
@@ -42,6 +92,9 @@ def read_config():
     for k in ("name", "game", "v"):
         if not cfg.get(k):
             sys.exit(f"BŁĄD: brak '{k}' w version.txt")
+    if not re.fullmatch(r"\d+(\.\d+){1,3}", cfg["game"]) or not re.fullmatch(r"\d+\.\d+\.\d+", cfg["v"]) \
+            or not re.fullmatch(r"\w+", cfg["name"]):
+        sys.exit("BŁĄD: version.txt – name [A-Za-z0-9_], game X.Y.Z[.W], v X.Y.Z")
     return cfg
 
 
@@ -147,6 +200,9 @@ def load_mods():
             sys.exit(f"BŁĄD: {d.name}/mod.json – brak pól: {', '.join(missing)}")
         if m["target"] not in ("mods", "res_mods"):
             sys.exit(f"BŁĄD: {d.name}/mod.json – target musi być 'mods' lub 'res_mods'")
+        validate_mod(d.name, m)
+        if d.name != slug(d.name) and any(c in d.name for c in "'\"{};"):
+            sys.exit(f"BŁĄD: niedozwolona nazwa folderu moda: {d.name}")
         if m.get("zgoda_autora") is not True:
             print(f"OSTRZEŻENIE: {d.name} – brak zgody autora na dystrybucję, pomijam")
             continue

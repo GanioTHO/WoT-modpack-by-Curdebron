@@ -16,9 +16,9 @@ DisableProgramGroupPage=yes
 UsePreviousAppDir=yes
 UsePreviousSetupType=yes
 UsePreviousTasks=no
-UninstallFilesDir={app}\{#PackName}
+UninstallFilesDir={commonpf}\{#PackName}
 UninstallDisplayName={#DisplayName}
-UninstallDisplayIcon={app}\{#PackName}\Zmien_mody.exe
+UninstallDisplayIcon={commonpf}\{#PackName}\Zmien_mody.exe
 PrivilegesRequired=admin
 OutputDir=..\dist
 OutputBaseFilename={#PackName}_{#GameVerBuild}_v{#PackVer}
@@ -38,10 +38,10 @@ Name: "cleanall"; Description: "Wyczyść WSZYSTKIE mody z mods\<wersja> i res_m
 
 [Files]
 ; kopia instalatora = „Zmień mody” z Menu Start (nie kopiujemy, gdy uruchomiono właśnie tę kopię)
-Source: "{srcexe}"; DestDir: "{app}\{#PackName}"; DestName: "Zmien_mody.exe"; Flags: external ignoreversion uninsneveruninstall; Check: NotRunningCopy
+Source: "{srcexe}"; DestDir: "{commonpf}\{#PackName}"; DestName: "Zmien_mody.exe"; Flags: external ignoreversion uninsneveruninstall; Check: NotRunningCopy
 
 [Icons]
-Name: "{autoprograms}\{#DisplayName}"; Filename: "{app}\{#PackName}\Zmien_mody.exe"; Comment: "Zmień mody lub zaktualizuj paczkę"
+Name: "{autoprograms}\{#DisplayName}"; Filename: "{commonpf}\{#PackName}\Zmien_mody.exe"; Comment: "Zmień mody lub zaktualizuj paczkę"
 Name: "{autoprograms}\Odinstaluj {#DisplayName}"; Filename: "{uninstallexe}"
 
 [Code]
@@ -56,6 +56,32 @@ begin
   while (I <= Length(S)) and (S[I] <> '<') and (S[I] <> '/') and (S[I] <> ' ') and (S[I] <> '#') do
     I := I + 1;
   Result := Trim(Copy(S, Start, I - Start));
+end;
+
+function CmdParamPresent(const Name: String): Boolean;
+var I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), Name) = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+{ Tylko cyfry i kropki, np. 2.4.2.1 (bez .., ukośników itp.), inaczej wersja odrzucona. }
+function IsSafeVer(const V: String): Boolean;
+var I: Integer;
+begin
+  Result := (Length(V) > 0) and (Length(V) <= 20) and (V[1] <> '.') and (V[Length(V)] <> '.') and (Pos('..', V) = 0);
+  if Result then
+    for I := 1 to Length(V) do
+      if not (((V[I] >= '0') and (V[I] <= '9')) or (V[I] = '.')) then
+      begin
+        Result := False;
+        Exit;
+      end;
 end;
 
 { 1) paths.xml: dokładnie folder res_mods/<wersja>, z którego gra ładuje mody; 2) version.xml jako zapas }
@@ -80,6 +106,7 @@ begin
       Result := ReadUntil(S, P);
     end;
   end;
+  if not IsSafeVer(Result) then Result := '';
 end;
 
 function GameVer(Param: String): String;
@@ -197,8 +224,9 @@ var Key, Uninst: String; Code: Integer;
 begin
   Result := '';
   Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1';
+  { tylko HKLM (zapis wymaga admina); wpisu z HKCU może podmienić każdy program bez uprawnień }
   if not RegQueryStringValue(HKLM, Key, 'UninstallString', Uninst) then
-    RegQueryStringValue(HKCU, Key, 'UninstallString', Uninst);
+    if IsWin64 then RegQueryStringValue(HKLM64, Key, 'UninstallString', Uninst);
   Uninst := RemoveQuotes(Uninst);
   if (Uninst <> '') and FileExists(Uninst) then
     Exec(Uninst, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
@@ -239,7 +267,7 @@ end;
 
 function NotRunningCopy: Boolean;
 begin
-  Result := CompareText(ExpandConstant('{srcexe}'), ExpandConstant('{app}\{#PackName}\Zmien_mody.exe')) <> 0;
+  Result := CompareText(ExpandConstant('{srcexe}'), ExpandConstant('{commonpf}\{#PackName}\Zmien_mody.exe')) <> 0;
 end;
 
 { Usuwa podfoldery cache z %APPDATA%\Wargaming.net\WorldOfTanks, zostawia pliki (np. preferences.xml). }
@@ -270,23 +298,32 @@ begin
       DeleteFile(ExpandConstant('{app}\res_mods\') + GameVer('') + '\gui\flash\fontconfig.xml');
       DeleteFile(ExpandConstant('{app}\res_mods\') + GameVer('') + '\gui\flash\fontconfig.xml.curdebron');
     end;
-    DeleteFile(ExpandConstant('{app}\{#PackName}\Zmien_mody.exe'));
+    DeleteFile(ExpandConstant('{commonpf}\{#PackName}\Zmien_mody.exe'));
     RemoveDir(ExpandConstant('{app}\{#PackName}'));
   end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then WriteModFeatures;
+  if CurStep = ssPostInstall then
+  begin
+    WriteModFeatures;
+    { do 1.0.2 deinstalator i Zmien_mody.exe leżały w folderze gry (zapisywalnym bez admina) }
+    DeleteFile(ExpandConstant('{app}\{#PackName}\Zmien_mody.exe'));
+    RemoveDir(ExpandConstant('{app}\{#PackName}'));
+  end;
   { Carousel Refined usunięty z paczki: sprzątnij jego wygenerowany plik, jeśli samego moda już nie ma }
   if (CurStep = ssInstall) and not NotPresent('mods', 'davidex.carousel_bundles') and NotPresent('mods', 'davidex.carousel_refined_') then
     DeleteFile(ExpandConstant('{app}\mods\') + GameVer('') + '\davidex.carousel_bundles.wotmod');
   if (CurStep = ssInstall) and WizardIsTaskSelected('cleanall') and not WizardSilent then
     if MsgBox('Usunąć WSZYSTKIE mody z folderów mods i res_mods, także te z Aslaina?', mbConfirmation, MB_YESNO) = IDNO then
       WizardSelectTasks('!cleanall');
+  if (CurStep = ssInstall) and WizardIsTaskSelected('cleanall') and WizardSilent and not CmdParamPresent('/CLEANALL') then
+    WizardSelectTasks('!cleanall');
   if (CurStep = ssInstall) and WizardIsTaskSelected('clearcache') then ClearGameCache;
   if (CurStep = ssInstall) and WizardIsTaskSelected('cleanall') then
   begin
+    if not IsSafeVer(GameVer('')) then Exit;
     DelTree(ExpandConstant('{app}\mods\') + GameVer(''), True, True, True);
     DelTree(ExpandConstant('{app}\res_mods\') + GameVer(''), True, True, True);
   end;

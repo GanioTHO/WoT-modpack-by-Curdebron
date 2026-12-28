@@ -137,11 +137,14 @@ def _write(path, data):
 def _afterExit(src, dst):
     """Plik zamontowany przez grę jest zablokowany: podmiana po zamknięciu gry (ukryty PowerShell)."""
     import subprocess
+
+    def q(path):
+        return path.replace("'", "''")
     cmd = ('Wait-Process -Id %d -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; '
-           'Move-Item -LiteralPath \'%s\' -Destination \'%s\' -Force' % (os.getpid(), src, dst))
+           'Move-Item -LiteralPath \'%s\' -Destination \'%s\' -Force' % (os.getpid(), q(src), q(dst)))
     if dst is None:
         cmd = ('Wait-Process -Id %d -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2; '
-               'Remove-Item -LiteralPath \'%s\' -Force' % (os.getpid(), src))
+               'Remove-Item -LiteralPath \'%s\' -Force' % (os.getpid(), q(src)))
     subprocess.Popen(['powershell', '-NoProfile', '-WindowStyle', 'Hidden', '-Command', cmd],
                      creationflags=0x08000000)
     LOG.info('rows: file swap after game exit')
