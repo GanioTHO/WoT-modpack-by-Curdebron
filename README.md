@@ -9,6 +9,13 @@
 
 Zmiana modów: wpisz w wyszukiwarce Windows „WoT modpack by Curdebron”. Odinstalowanie: „Odinstaluj WoT modpack by Curdebron” albo Ustawienia → Aplikacje. Opcja „Wyczyść cache gry” usuwa cache z %APPDATA%\Wargaming.net\WorldOfTanks (ustawienia zostają). Instalator nic nie pobiera i nie wysyła.
 
+## Lista nazw czołgów (CSV)
+Mod trzyma listę w `<folder gry>\mods\configs\curdebron\nazwy_czolgow.csv`. Plik powstaje przy pierwszym starcie gry.
+- Kolumny: `Oryginalna nazwa;Nowa nazwa;Uwagi`. Jeden czołg na wiersz, uwagi są dowolne.
+- Oryginalna nazwa musi być dokładnie taka jak w grze. Nazwa krótka (bitwa, karuzela) i pełna to osobne wiersze.
+- Edytuj w Excelu lub Notatniku i zapisz. Gra wczyta zmiany w kilka sekund, a nazwy odświeżą się po ponownym otwarciu ekranu. Zmiany z menu modów trafiają do tego samego pliku.
+- Wymiana: wyślij plik znajomemu, a on podmieni nim swój (ta sama nazwa i folder). Aktualizacja ani odinstalowanie paczki nie usuwa pliku.
+
 ## Dla mnie
 
 ### Wymagania

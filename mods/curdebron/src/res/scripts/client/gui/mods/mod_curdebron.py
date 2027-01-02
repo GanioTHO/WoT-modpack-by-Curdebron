@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """WoT modpack by Curdebron: własna pozycja w menu modów, nazwy czołgów i Comic Sans na żywo.
 
+- Lista nazw: mods/configs/curdebron/nazwy_czolgow.csv (curdebron_names), edycja w pliku lub w menu.
 - Nazwy: podmiana tekstów I18nComponent.userString / shortString (wspólne dla garażu i bitwy).
 - Comic Sans: widok Gameface wstrzykiwany w widoki garażu (net.openwg.gameface), CSS + JS.
 - Ustawienia: ModsSettingsAPI (lub most Aslaina), zmiany działają bez restartu gry.
 Kod zgodny składniowo z Pythonem 2.7 (klient WoT) i 3 (test składni przy buildzie)."""
 import json
 import logging
+import operator
 
 LOG = logging.getLogger('Curdebron')
 LINKAGE = 'curdebron_modpack'
@@ -17,26 +19,13 @@ try:
     from gui.mods.curdebron_defaults import NAMES as DEFAULT_NAMES, NAMES_VER
 except Exception:
     DEFAULT_NAMES, NAMES_VER = u'', '0'
-# nowa lista domyślna w paczce = nowy klucz w menu (stare zapisane zamiany nie przykrywają nowych)
 NAMES_KEY = 'n' + NAMES_VER + '_'
-EXTRA_LINES = 8
+CSV_NAME = 'nazwy_czolgow.csv'
+CSV_POLL = 3.0  # s; co ile sprawdzamy, czy plik CSV zmienił się na dysku
+MIN_FIELDS, MAX_FIELDS = 8, 64  # pola zamian w menu; dłuższe listy edytuje się w CSV
 
 
-def _groupLines(text):
-    """'a=X; b=X; c=Y' -> ['a | b = X', 'c = Y'] (jedna linia na nową nazwę)."""
-    order, groups = [], {}
-    for part in _u(text or u'').split(u';'):
-        if u'=' not in part:
-            continue
-        old, new = [x.strip() for x in part.split(u'=', 1)]
-        if new not in groups:
-            groups[new] = []
-            order.append(new)
-        groups[new].append(old)
-    return [u' | '.join(groups[n]) + u' = ' + n for n in order]
-
-
-state = {'names_on': True, 'lines': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'sort_on': True, 'name_colors': True, 'alerts_off': True, 'sort1': 1, 'sort2': 4, 'sort3': 2}
+state = {'names_on': True, 'lines': [], 'shown': [], 'comic': True, 'comic_battle': True, 'car_on': True, 'car_scale': 70, 'car_rows': 4, 'sort_on': True, 'name_colors': True, 'alerts_off': True, 'sort1': 1, 'sort2': 4, 'sort3': 2}
 # funkcje zaznaczone w instalatorze (mods/configs/curdebron/features.json); brak pliku = wszystkie
 features = {'names': True, 'comic': True, 'comic_battle': True, 'carousel': True, 'alerts': True}
 
@@ -64,23 +53,6 @@ def _u(s):
     if isinstance(s, bytes):
         return s.decode('utf-8', 'replace')
     return s
-
-
-def _parseNames(lines):
-    """['Stara | Inna stara = Nowa', ...] -> {stara: nowa} (unicode i utf-8)."""
-    result = {}
-    for line in lines:
-        line = _u(line or u'')
-        if u'=' not in line:
-            continue
-        olds, new = line.rsplit(u'=', 1)
-        new = new.strip()
-        for old in olds.split(u'|'):
-            old = old.strip()
-            if old and new:
-                result[old] = new
-                result[old.encode('utf-8')] = new.encode('utf-8')
-    return result
 
 
 # ---------- nazwy czołgów ----------
@@ -518,15 +490,23 @@ def _settingsApi():
     return _api[0]
 
 
-def _template():
+def _csvLabel():
+    text = (u'Jedna zamiana na linię: stara | inna stara = nowa. Całą listę edytujesz też w pliku '
+            u'mods/configs/curdebron/' + CSV_NAME + u' (Excel, Notatnik), zmiany wczytują się same.')
+    if len(state['lines']) > MAX_FIELDS:
+        text += u' Menu pokazuje pierwsze %d pozycji, resztę znajdziesz w pliku.' % MAX_FIELDS
+    return text
+
+
+def _template(fields, label=None):
     col1, col2 = [], []
     if features['names']:
         col1 = [
             {'type': 'CheckBox', 'text': u'Własne nazwy czołgów', 'value': state['names_on'], 'varName': 'names_on'},
-            {'type': 'Label', 'text': u'Jedna zamiana na linię: stara | inna stara = nowa. Puste pola na nowe zamiany są na dole.'},
+            {'type': 'Label', 'text': _csvLabel() if label is None else label},
             {'type': 'Label', 'text': u'Nazwy odświeżają się po ponownym otwarciu ekranu (np. zmiana czołgu, bitwa).'},
-        ] + [{'type': 'TextInput', 'text': u'', 'value': line, 'varName': NAMES_KEY + str(i), 'width': 420}
-             for i, line in enumerate(state['lines'])]
+        ] + [{'type': 'TextInput', 'text': u'', 'value': u'', 'varName': NAMES_KEY + str(i), 'width': 420}
+             for i in range(fields)]
     if features['comic']:
         col2.append({'type': 'CheckBox', 'text': u'Comic Sans dla nazw czołgów (garaż, na żywo)',
                      'value': state['comic'], 'varName': 'comic'})
@@ -560,7 +540,11 @@ def _template():
 
 def _apply():
     _names.clear()
-    _names.update(_parseNames(state['lines']))
+    for row in _csv[0].rows if _csv[0] else ():
+        old, new = row[0], row[1]
+        if old and new:
+            _names[old] = new
+            _names[old.encode('utf-8')] = new.encode('utf-8')
     _namesJson[0] = None
     _pushAll()
 
@@ -573,21 +557,130 @@ def _onSettingsChanged(linkage, newSettings):
                       ('sort_on', 'carousel'), ('name_colors', 'carousel'), ('alerts_off', 'alerts'), ('sort1', 'carousel'), ('sort2', 'carousel'), ('sort3', 'carousel')):
         if key in newSettings and features[feat]:
             state[key] = newSettings[key]
-    state['lines'] = [newSettings.get(NAMES_KEY + str(i), line) for i, line in enumerate(state['lines'])]
+    _lastSettings[0] = dict(newSettings)
+    _menuNames(newSettings)
     _apply()
     _step('flash font', _applyFlashFont)
     _step('rows update', _updateProviders)
     _step('alerts refresh', _refreshAlerts)
 
 
-def _registerMenu():
-    api = _settingsApi()
+# ---------- lista nazw: CSV <-> menu ----------
+_csv = [None]
+_lastSettings = [None]
+_menuOpen = [False]
+# etykieta z wersji do 1.0.3: po niej odczytujemy ustawienia sprzed CSV, gdy API nie daje dostępu do stanu
+OLD_LABEL = u'Jedna zamiana na linię: stara | inna stara = nowa. Puste pola na nowe zamiany są na dole.'
+
+
+def _menuNames(settings):
+    """Pola zmienione w menu -> CSV. Porównujemy z tym, co menu pokazywało, więc reszta listy zostaje."""
+    shown = state['shown']
+    if not features['names'] or not shown or not _csv[0].loaded:
+        return
+    from gui.mods import curdebron_names as cn
+    lines = [_u(settings.get(NAMES_KEY + str(i), line) or u'') for i, line in enumerate(shown)]
+    base, new = cn.fromLines(shown), cn.fromLines(lines)
+    state['shown'] = lines
+    if new != base:
+        _csv[0].edit(base, new)
+        state['lines'] = cn.toLines(_csv[0].rows)
+
+
+def _syncMenu():
+    """CSV -> pola menu (nie przy otwartym oknie, bo ono trzyma własną kopię wartości)."""
+    api, settings = _api[0], _lastSettings[0]
+    count = len(state['shown'])
+    if api is None or settings is None or not count or _menuOpen[0] or not _csv[0].loaded:
+        return
+    lines = state['lines'][:count]
+    lines += [u''] * (count - len(lines))
+    if lines == state['shown']:
+        return
+    state['shown'] = lines
+    settings = dict(settings)
+    settings.update((NAMES_KEY + str(i), line) for i, line in enumerate(lines))
+    api.updateModSettings(LINKAGE, settings)
+
+
+def _reloadCsv():
+    if _csv[0].poll():
+        from gui.mods import curdebron_names as cn
+        state['lines'] = cn.toLines(_csv[0].rows)
+        _apply()
+        LOG.info('names csv: %d rows loaded', len(_csv[0].rows))
+
+
+def _pollCsv():
+    import BigWorld
+    _step('names csv', _reloadCsv)
+    _step('names menu sync', _syncMenu)
+    _pollId[0] = BigWorld.callback(CSV_POLL, _pollCsv)
+
+
+_pollId = [None]
+
+
+def _initCsv(old):
+    """Wczytuje CSV, a gdy go nie ma, tworzy z listy wpisanej wcześniej w menu (albo domyślnej)."""
+    import os
+    from gui.mods import curdebron_names as cn
+    _csv[0] = cn.NamesFile(os.path.join(_gameRoot(), 'mods', 'configs', 'curdebron', CSV_NAME))
+    if _csv[0].exists():
+        _csv[0].poll()
+    else:
+        keys = sorted((k for k in old if k.startswith(NAMES_KEY)), key=lambda k: int(k[len(NAMES_KEY):]))
+        lines = [_u(old[k] or u'') for k in keys] or _u(DEFAULT_NAMES).split(u';')
+        _csv[0].create([[a, b, u''] for a, b in cn.fromLines(lines)])
+    state['lines'] = cn.toLines(_csv[0].rows)
+    _apply()
+
+
+def _storedSettings(api):
+    """Ustawienia zapisane przez poprzednią wersję: zmiana szablonu menu kasuje je w ModsSettingsAPI."""
+    if api is None:
+        return {}
+    old = None
+    try:
+        old = api.state['settings'].get(LINKAGE)
+    except Exception:
+        LOG.info('settings api: no state access')
+    if old is None:
+        try:
+            old = api.getModSettings(LINKAGE, _template(MIN_FIELDS, OLD_LABEL))
+        except Exception:
+            LOG.exception('old settings')
+    return dict(old or {})
+
+
+def _setMenuOpen(value):
+    _menuOpen[0] = value
+
+
+def _registerMenu(api, old):
     if api is None:
         LOG.info('no mods settings menu, defaults used')
         return
-    saved = api.setModTemplate(LINKAGE, _template(), _onSettingsChanged)
-    if isinstance(saved, dict):
-        _onSettingsChanged(LINKAGE, saved)
+    # pola co 8, z zapasem na nowe zamiany; szablon zmienia się tylko, gdy lista z nich wyrośnie
+    fields = min(MAX_FIELDS, (len(state['lines']) // 8 + 1) * 8)
+    saved = api.setModTemplate(LINKAGE, _template(fields), _onSettingsChanged)
+    for event, value in (('onWindowOpened', True), ('onWindowClosed', False)):
+        if hasattr(api, event):
+            setattr(api, event, operator.iadd(getattr(api, event), lambda v=value: _setMenuOpen(v)))
+    if not isinstance(saved, dict):
+        return
+    merged = dict(saved)
+    merged.update((k, v) for k, v in old.items() if k in saved)
+    if features['names']:
+        lines = state['lines'][:fields]
+        state['shown'] = lines + [u''] * (fields - len(lines))
+        merged.update((NAMES_KEY + str(i), line) for i, line in enumerate(state['shown']))
+    if merged == saved:
+        _onSettingsChanged(LINKAGE, merged)
+        return
+    api.updateModSettings(LINKAGE, merged)
+    if hasattr(api, 'saveState'):
+        api.saveState()
 
 
 def _step(name, func):
@@ -599,8 +692,10 @@ def _step(name, func):
 
 def init():
     _loadFeatures()
-    state['lines'] = _groupLines(DEFAULT_NAMES) + [u''] * EXTRA_LINES
-    _apply()
+    api = _settingsApi()
+    old = _storedSettings(api)
+    if features['names']:
+        _step('names csv', lambda: _initCsv(old))
     _step('flash font', _applyFlashFont)
     if features['names']:
         _step('names', _hookNames)
@@ -609,11 +704,17 @@ def init():
     _step('rows', _hookRows)
     if features['alerts']:
         _step('alerts', _hookAlerts)
-    _step('menu', _registerMenu)
+    _step('menu', lambda: _registerMenu(api, old))
+    if _csv[0]:
+        _step('names csv poll', _pollCsv)
     LOG.info('Curdebron init OK')
 
 
 def fini():
+    if _pollId[0] is not None:
+        import BigWorld
+        BigWorld.cancelCallback(_pollId[0])
+        _pollId[0] = None
     _unhookNames()
     if _hookedViewImpl[0]:
         cls, orig = _hookedViewImpl[0]
