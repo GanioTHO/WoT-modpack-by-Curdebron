@@ -11,6 +11,10 @@
   "typ": "wotmod",
   "wotmod_id": "curdebron.modpack_1.0.0",
   "zamiany": {},
+  "biblioteki": [
+    "ModsSettings API – izeberg",
+    "net.openwg.gameface – OpenWG"
+  ],
   "wspolne": [
     "net.openwg.gameface_",
     "izeberg.modssettingsapi_"
@@ -20,7 +24,7 @@
     {
       "id": "names",
       "nazwa": "Własne nazwy czołgów",
-      "opis": "Zamienia nazwy czołgów w garażu i w bitwie. Lista do edycji w menu modów, zmiany na żywo.",
+      "opis": "Zamienia nazwy czołgów w garażu i w bitwie. Lista w pliku CSV (mods/configs/curdebron/nazwy_czolgow.csv) i w menu modów, zmiany na żywo.",
       "domyslny": true
     },
     {

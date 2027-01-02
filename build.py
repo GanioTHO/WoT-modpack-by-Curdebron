@@ -348,6 +348,7 @@ def generate(cfg, mods):
     credits = [f"{cfg['name']} v{cfg['v']} (WoT {cfg['game']}) – autorzy modów", ""]
     for m in sorted(mods, key=lambda x: x["nazwa"].lower()):
         credits.append(f"{m['nazwa']} – {m['autor']} – {m['zrodlo']}")
+        credits += [f"  biblioteka: {lib}" for lib in m.get("biblioteki", [])]
     BUILD.mkdir(exist_ok=True)
     (BUILD / "CREDITS.txt").write_text("\n".join(credits) + "\n", encoding="utf-8-sig")
 
